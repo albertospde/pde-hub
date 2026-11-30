@@ -584,6 +584,14 @@ main.home-wide { max-width: 1680px; }
 body.vede-calendario .home-cal { display: block; margin-bottom: 44px; }
 .hc-row { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
 .hc-lato .hc-side { margin-top: 0; }
+/* Colonna sinistra: calendario e, subito sotto nella stessa larghezza, l'organizzazione del team (più compatta) */
+.hc-sx { min-width: 0; }
+.hc-sx .hc-team { margin-top: 22px; }
+.hc-sx .hc-sede { padding: 0 12px; }
+.hc-sx .hc-sede-col2 { gap: 0 12px; }
+.hc-sx .hc-sedi { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.hc-sx .hc-pres { font-size: 11.5px; }
+.hc-sx .hc-pres th, .hc-sx .hc-pres td { padding: 4px 5px; }
 /* Calendario in un riquadro proprio, staccato dal resto della pagina */
 .hc-main {
   background: var(--surface); border: 1px solid var(--hc-line); border-radius: 18px;
@@ -1182,6 +1190,7 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
    <!-- CALENDARIO PDE (admin e responsabili): calendario largo, a destra le attività del giorno, sotto l'organizzazione del team per sede -->
    <section class="home-cal role-hide-agente" id="home-cal" aria-label="Calendario PDE">
      <div class="hc-row">
+       <div class="hc-sx">
        <div class="hc-main">
          <div class="hc-head">
            <button class="hc-btn" type="button" data-hc-m="-1" aria-label="Mese precedente">‹</button>
@@ -1192,6 +1201,8 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
          <div class="hc-chips" id="hc-chips"></div>
          <div class="hc-grid" id="hc-grid"></div>
        </div>
+       <div class="hc-team" id="hc-team"></div>
+       </div><!-- /hc-sx: calendario e organizzazione del team -->
        <aside class="hc-lato" aria-label="PDE Hub, PDE Agent AI e attività del giorno">
          <div class="home-welcome"><span class="hw-txt">Benvenuto in</span><div class="hub-logo" role="img" aria-label="PDE Hub — Connetti. Accedi. Evolvi."></div></div>
          <!-- PDE AGENT AI: domande su numeri e app PDE (edge function agente-ai); per ora solo Alberto -->
@@ -1213,7 +1224,6 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
          </figure>
        </aside>
      </div>
-     <div class="hc-team" id="hc-team"></div>
    </section>
    <div class="home-apps">
     <!-- App raggruppate per attività; una sezione senza card visibili per l'utente sparisce (hubSezioniVuote) -->
@@ -2645,7 +2655,7 @@ async function hcDisegnaGiorno(){
     }
     // divisi per sede, nell'ordine Milano, Bologna, Roma (chi non è a Bologna o a Roma è a Milano)
     const sedeDi = p => { const c = cognome(p).split(' ')[0].toLowerCase(); return HC_SEDI.find(s => s.cognomi.includes(c))?.nome || 'Milano'; };
-    const tabella = lista => `<table class="hc-pres"><thead><tr><th>Persona</th><th>Modalità di lavoro</th></tr></thead><tbody>${lista.map(p =>
+    const tabella = lista => `<table class="hc-pres"><thead><tr><th>Nominativo</th><th>Attività</th></tr></thead><tbody>${lista.map(p =>
       `<tr><td>${hcEsc(cognome(p))}</td><td>${perPersona.get(p).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
     el.innerHTML = `<div class="hc-sedi">${['Milano', 'Bologna', 'Roma'].map(sede => {
       const qui = persone.filter(p => sedeDi(p) === sede);
