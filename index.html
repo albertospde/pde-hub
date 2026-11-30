@@ -182,15 +182,22 @@ header {
    Ritaglio y 254-838 (1297x584): il testo ha 170px sopra e 170px sotto, quindi resta centrato
    verticalmente nel riquadro bianco e l'ala resta intera. Si mostra solo quel riquadro,
    scalato alla larghezza --logo-w. */
+/* Pavone a sinistra della scritta: i due pezzi si ritagliano separatamente da --pde-art e si rimontano invertiti
+   (pavone x 1039-1419 × y 254-668, scritta con motto x 124-1024 × y 254-838; stesso spazio di 15 px tra i due). */
 .hub-logo {
   --logo-w: 200px;
   --s: calc(var(--logo-w) / 1297);
+  position: relative;
   width: var(--logo-w);
   aspect-ratio: 1297 / 584;
+}
+.hub-logo::before, .hub-logo::after {
+  content: ""; position: absolute; top: 0;
   background: var(--pde-art) no-repeat;
   background-size: calc(1536 * var(--s)) auto;
-  background-position: calc(-124 * var(--s)) calc(-254 * var(--s));
 }
+.hub-logo::before { left: 0; width: calc(382 * var(--s)); height: calc(414 * var(--s)); background-position: calc(-1039 * var(--s)) calc(-254 * var(--s)); }
+.hub-logo::after { left: calc(397 * var(--s)); width: calc(901 * var(--s)); height: calc(584 * var(--s)); background-position: calc(-124 * var(--s)) calc(-254 * var(--s)); }
 @media (max-width: 640px) {
   :root { --header-h: 84px; }
   .header-logo-wrap { padding: 7px 14px; }
@@ -1584,7 +1591,8 @@ function adattaMottiLoghi() {
     // 1) un motto più largo del nome si stringe (spaziatura) fino alla larghezza del nome
     let ls = .24;
     while (tag.scrollWidth > name.offsetWidth + 2 && ls > .08) { ls -= .02; tag.style.letterSpacing = ls.toFixed(2) + 'em'; }
-    // 2) se il logo intero non sta nella scheda, si rimpicciolisce tutto in proporzione
+    // 2) se il logo intero non sta nella scheda, si rimpicciolisce tutto in proporzione alla larghezza vera della card
+    if (l.parentElement && l.parentElement.classList.contains('card-app-icon')) { hubAdattaLogo(l); return; }
     let fs = 17;
     while (l.offsetWidth > LOGO_MAX_W && fs > 13) { fs -= .5; l.style.fontSize = fs + 'px'; }
   });
@@ -2303,14 +2311,23 @@ document.getElementById('adm-pwd').addEventListener('keydown', e => { if (e.key 
 // Loghi testuali delle card (.pde-logo): restano alla misura del CSS se ci stanno, altrimenti il carattere si riduce
 // finché il logo occupa al massimo l'86% della card. Si rifà quando cambia la larghezza, dopo il caricamento dei font
 // e al ritorno sulla home (con la home nascosta le card hanno larghezza 0 e si saltano).
+function hubAdattaLogo(l){
+  const box = l.parentElement;
+  if (!box.clientWidth) return;
+  l.style.fontSize = '';
+  const base = parseFloat(getComputedStyle(l).fontSize), max = box.clientWidth * 0.86, w = l.scrollWidth;
+  if (w > max) l.style.fontSize = (base * max / w).toFixed(2) + 'px';
+}
 function hubAdattaLoghi(){
-  document.querySelectorAll('.card-app-icon > .pde-logo').forEach(l => {
-    const box = l.parentElement;
-    if (!box.clientWidth) return;
-    l.style.fontSize = '';
-    const base = parseFloat(getComputedStyle(l).fontSize), max = box.clientWidth * 0.86, w = l.scrollWidth;
-    if (w > max) l.style.fontSize = (base * max / w).toFixed(2) + 'px';
-  });
+  document.querySelectorAll('.card-app-icon > .pde-logo').forEach(hubAdattaLogo);
+}
+// Ogni card ricalcola il suo logo quando cambia larghezza (cambio di layout, sezioni che compaiono, finestra)
+if (window.ResizeObserver) {
+  const roLoghi = new ResizeObserver(voci => voci.forEach(v => {
+    const l = v.target.querySelector(':scope > .pde-logo');
+    if (l) hubAdattaLogo(l);
+  }));
+  document.querySelectorAll('.card-app-icon').forEach(b => { if (b.querySelector(':scope > .pde-logo')) roLoghi.observe(b); });
 }
 let hubLoghiTimer = null;
 window.addEventListener('resize', () => { clearTimeout(hubLoghiTimer); hubLoghiTimer = setTimeout(hubAdattaLoghi, 120); });
@@ -2369,7 +2386,9 @@ async function showAppForUser() {
     const W = 260, H = Math.round(W * 584 / 1297), TW = 520, TH = 300;
     const logo = document.createElement('canvas'); logo.width = W; logo.height = H;
     const lc = logo.getContext('2d');
-    lc.drawImage(img, 124, 254, 1297, 584, 0, 0, W, H);
+    const k = W / 1297; // pavone a sinistra della scritta, come in .hub-logo
+    lc.drawImage(img, 1039, 254, 382, 414, 0, 0, 382 * k, 414 * k);
+    lc.drawImage(img, 124, 254, 901, 584, 397 * k, 0, 901 * k, 584 * k);
     const crea = bianca => {
       const px = lc.getImageData(0, 0, W, H), d = px.data;
       for (let i = 0; i < d.length; i += 4) {
