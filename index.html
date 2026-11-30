@@ -305,6 +305,20 @@ header {
 .app-tab-reload:hover { color: var(--accent); background: rgba(0,180,232,.15); }
 .app-tab-reload svg { width: 12px; height: 12px; fill: currentColor; }
 .app-tab-reload.spin svg { animation: tabReloadSpin .8s linear infinite; }
+/* Scheda con una versione nuova dell'app pubblicata: pallino sul pulsante ricarica */
+.app-tab.nuova-versione .app-tab-reload { position: relative; color: var(--gold); }
+.app-tab.nuova-versione .app-tab-reload::after { content: ""; position: absolute; top: -1px; right: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+/* Avviso "nuova versione disponibile" */
+.hub-agg {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 400;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
+  background: var(--blue-dark); color: #fff; border: 1px solid var(--accent); border-radius: 14px;
+  padding: 10px 12px 10px 16px; font: 500 13px var(--font); box-shadow: 0 12px 36px rgba(0,0,0,.35);
+}
+.hub-agg button { border: none; cursor: pointer; font: 700 12.5px var(--font); }
+#hub-agg-ok { border-radius: 9px; padding: 7px 14px; color: #fff; background: linear-gradient(135deg, var(--blue) 0%, var(--accent) 100%); }
+.hub-agg-x { background: transparent; color: rgba(255,255,255,.7); font-size: 18px !important; line-height: 1; padding: 0 2px; }
+.hub-agg-x:hover { color: #fff; }
 @keyframes tabReloadSpin { to { transform: rotate(360deg); } }
 
 .iframe-container { display: none; }
@@ -1600,6 +1614,68 @@ function ricaricaScheda(evt, url) {
   btn.classList.add('spin');
   tab.iframeEl.addEventListener('load', () => btn.classList.remove('spin'), { once: true });
   tab.iframeEl.src = urlAggiornato(url);
+  aggSegnaVersione(url);
+}
+
+// ── Avviso "nuova versione": ogni 3 minuti (e quando si torna sulla finestra) si confronta l'ETag pubblicato
+// su GitHub Pages dell'Hub e delle app aperte nelle schede con quello caricato; se è cambiato compare un avviso
+// con "Aggiorna" (l'Hub si ricarica scavalcando la cache di 10 minuti, le app si ricaricano nella loro scheda).
+const agg = { hub: null, hubNuova: false, timer: null };
+async function aggVersione(url){
+  try {
+    const r = await fetch(url.split('#')[0], { method: 'HEAD', cache: 'no-store' });
+    return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null;
+  } catch (e) { return null; } // app su altri domini o rete assente: si salta
+}
+async function aggSegnaVersione(url){
+  const tab = openTabs[url];
+  if (!tab || url === USERS_TAB_KEY) return;
+  tab.versione = await aggVersione(url);
+  tab.nuova = false;
+  tab.tabEl.classList.remove('nuova-versione');
+  aggMostra();
+}
+async function aggControlla(){
+  const urlHub = location.href.split('#')[0].split('?')[0];
+  const vHub = await aggVersione(urlHub);
+  if (vHub) { if (agg.hub == null) agg.hub = vHub; else if (vHub !== agg.hub) agg.hubNuova = true; }
+  for (const [url, tab] of Object.entries(openTabs)) {
+    if (url === USERS_TAB_KEY || !tab.versione) continue;
+    const v = await aggVersione(url);
+    if (v && v !== tab.versione) { tab.nuova = true; tab.tabEl.classList.add('nuova-versione'); }
+  }
+  aggMostra();
+}
+function aggMostra(){
+  const app = Object.values(openTabs).filter(t => t.nuova).map(t => t.title);
+  let el = document.getElementById('hub-agg');
+  if (!agg.hubNuova && !app.length) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hub-agg'; el.className = 'hub-agg'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  const cosa = [agg.hubNuova && 'PDE Hub', ...app].filter(Boolean).join(', ');
+  el.innerHTML = `<span>🔄 È disponibile una nuova versione di <b>${cosa.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</b></span>`
+    + `<button type="button" id="hub-agg-ok">Aggiorna</button><button type="button" class="hub-agg-x" id="hub-agg-x" aria-label="Più tardi" title="Più tardi">×</button>`;
+  document.getElementById('hub-agg-ok').onclick = aggApplica;
+  document.getElementById('hub-agg-x').onclick = () => el.remove();
+}
+async function aggApplica(){
+  if (agg.hubNuova) {
+    // si aggiorna la copia in cache del browser e si ricarica: le schede aperte si riaprono da sole
+    try { await fetch(location.href.split('#')[0], { cache: 'reload' }); } catch (e) {}
+    location.reload();
+    return;
+  }
+  Object.entries(openTabs).forEach(([url, tab]) => { if (tab.nuova) { tab.iframeEl.src = urlAggiornato(url); aggSegnaVersione(url); } });
+  document.getElementById('hub-agg')?.remove();
+}
+function aggAvvia(){
+  if (agg.timer) return;
+  aggControlla();
+  agg.timer = setInterval(aggControlla, 3 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') aggControlla(); });
 }
 
 function openAppTab(evt, el) {
@@ -1631,6 +1707,7 @@ function openAppTab(evt, el) {
     document.getElementById('app-tabbar').appendChild(tabEl);
 
     openTabs[url] = { title, iframeEl: iframe, tabEl };
+    aggSegnaVersione(url);
   }
   switchTab(url);
   return false;
@@ -2253,6 +2330,7 @@ async function showAppForUser() {
     hubSezioniVuote();
   }
   requestAnimationFrame(hubAdattaLoghi);
+  if (user) aggAvvia();
   showScreen(null);
   if (user) ripristinaSchede();
 }
