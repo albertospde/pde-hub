@@ -584,6 +584,20 @@ main.home-wide { max-width: 1680px; }
 body.vede-calendario .home-cal { display: block; margin-bottom: 44px; }
 .hc-row { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
 .hc-lato .hc-side { margin-top: 0; }
+/* Calendario in un riquadro proprio, staccato dal resto della pagina */
+.hc-main {
+  background: var(--surface); border: 1px solid var(--hc-line); border-radius: 18px;
+  padding: 14px 16px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.22);
+  border-top: 4px solid var(--accent);
+}
+html[data-theme="light"] .hc-main { box-shadow: 0 8px 26px rgba(26,45,107,.12); }
+/* Tema scuro: riquadro e celle più chiari della pagina, bordo azzurro e alone, perché il calendario si stacchi */
+html:not([data-theme="light"]) .hc-main {
+  background: #17255a; border-color: rgba(0,180,232,.5);
+  box-shadow: 0 0 0 1px rgba(0,180,232,.18), 0 0 34px rgba(0,180,232,.16), 0 18px 40px rgba(0,0,0,.45);
+}
+html:not([data-theme="light"]) .hc-main .hc-grid { background: #121d49; }
+html:not([data-theme="light"]) .hc-main .hc-day.we { background: rgba(168,180,255,.07); }
 .hc-team { margin-top: 26px; }
 .hc-team h5 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-bottom: 10px; }
 .hc-sedi { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -619,7 +633,7 @@ body.is-gestore .card-app.admin-only { display: flex !important; }
 .home-cal { min-width: 0; --hc-line: rgba(168,180,255,.34); }
 html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
-.hc-title { font-size: 19px; font-weight: 700; text-transform: capitalize; flex: 1; text-align: center; }
+.hc-title { font-size: 17px; font-weight: 700; text-transform: capitalize; flex: 1; text-align: center; }
 .hc-btn {
   background: transparent; border: 1px solid var(--border); color: var(--text);
   border-radius: 8px; padding: 4px 10px; font: 600 12px var(--font); cursor: pointer;
@@ -635,7 +649,7 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-chip.on { color: var(--text); border-color: var(--hc); }
 .hc-chip:not(.on) i { opacity: .3; }
 .hc-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); border: 1px solid var(--hc-line); border-radius: 10px; overflow: hidden; background: var(--blue-deep); }
-.hc-dow { padding: 7px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid var(--hc-line); text-align: center; }
+.hc-dow { padding: 6px 4px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid var(--hc-line); text-align: center; }
 .hc-wk {
   border-right: 1px solid var(--hc-line); border-bottom: 1px solid var(--hc-line);
   padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -643,7 +657,7 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 }
 .hc-wk b { font: 700 10px var(--font); color: #fff; background: var(--accent); border-radius: 5px; padding: 1px 4px; white-space: nowrap; }
 .hc-day {
-  min-height: 96px; min-width: 0; padding: 5px 6px 6px; cursor: pointer;
+  min-height: 70px; min-width: 0; padding: 4px 5px 5px; cursor: pointer;
   border-right: 1px solid var(--hc-line); border-bottom: 1px solid var(--hc-line);
   display: flex; flex-direction: column; gap: 2px;
 }
@@ -652,7 +666,7 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-day.we { background: rgba(120,128,176,.07); }
 .hc-day.fuori .hc-n { opacity: .4; }
 .hc-day.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
-.hc-n { font-size: 13px; font-weight: 700; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; }
+.hc-n { font-size: 12px; font-weight: 700; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; }
 .hc-day.oggi .hc-n { background: var(--accent); color: #fff; }
 /* Settimana in corso e giorno di oggi ben visibili */
 .hc-day.sett-oggi, .hc-wk.sett-oggi { background: color-mix(in srgb, var(--accent) 7%, var(--blue-deep)); }
@@ -661,7 +675,7 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-dow.oggi { color: #fff; background: var(--accent); }
 .hc-day.fest .hc-n { color: var(--danger); }
 .hc-ev {
-  display: block; font-size: 11.5px; font-weight: 600; line-height: 1.3;
+  display: block; font-size: 10.5px; font-weight: 600; line-height: 1.25;
   padding: 2px 6px; border-radius: 5px; border-left: 3px solid var(--hc);
   background: color-mix(in srgb, var(--hc) 16%, transparent);
   overflow: hidden; overflow-wrap: anywhere;
@@ -2546,7 +2560,7 @@ function hcDisegna(){
     const settOggi = lun.getTime() === lunOggi.getTime();
     h += `<div class="hc-wk${settOggi ? ' sett-oggi' : ''}" title="${lanciW.length ? 'In libreria questa settimana: lancio ' + hcEsc(lanciW.join(', ')) : ''}">S${hcSettIso(lun)}${lanciW.map(n => `<b>L${hcEsc(n)}</b>`).join('')}</div>`;
     for (let i = 0; i < 7; i++) {
-      const d = hcAdd(lun, i), v = hcVociGiorno(d), max = 4;
+      const d = hcAdd(lun, i), v = hcVociGiorno(d), max = 3;
       const fest = v.some(x => x.cat === 'fest') || hcVociCalcolate(d).some(x => x.cat === 'fest');
       const cls = ['hc-day', i > 4 && 'we', settOggi && 'sett-oggi', fest && 'fest', d.getMonth() !== m.getMonth() && 'fuori',
         d.getTime() === o.getTime() && 'oggi', hc.giorno && d.getTime() === hc.giorno.getTime() && 'sel'].filter(Boolean).join(' ');
