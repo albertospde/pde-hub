@@ -1480,6 +1480,19 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
 </div>
 
 <!-- ── MODALE PASSWORD CAMBIATA ── -->
+<!-- ── POPUP ATTIVITÀ DI OGGI (solo quelle inserite a mano con "Aggiungi"): a ogni apertura dell'Hub finché non si sceglie "Non mostrare più" ── -->
+<div class="modal-back" id="att-oggi" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="box">
+    <div class="box-title">Attività di oggi</div>
+    <div class="box-sub" id="att-oggi-data"></div>
+    <div id="att-oggi-lista"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="document.getElementById('att-oggi').classList.remove('open')">Chiudi</button>
+      <button class="btn btn-primary" onclick="hcNonMostrarePiu()">Non mostrare più</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-back" id="my-pwd-done" onclick="if(event.target===this) this.classList.remove('open')">
   <div class="box">
     <div class="box-title">Password cambiata con successo</div>
@@ -2744,6 +2757,30 @@ async function hcAvvia(email){
   try { await hcCaricaAttivita(); }
   catch (e) { (hc.errori = hc.errori || []).push(`attività: ${e.message || e}`); }
   hcDisegna();
+  hcPopupOggi();
+}
+
+// Popup all'apertura dell'Hub con le attività di oggi inserite a mano (non quelle automatiche: lanci, giri, ecc.).
+// Ricompare a ogni apertura finché l'utente non sceglie "Non mostrare più" (attività nascoste ricordate nel browser).
+const hcChiaveNascoste = () => `hub-att-nascoste:${hc.email}`;
+function hcAttNascoste(){ try { return new Set(JSON.parse(localStorage.getItem(hcChiaveNascoste()) || '[]')); } catch (e) { return new Set(); } }
+let hcPopupIds = [];
+function hcPopupOggi(){
+  if (!hcAttOk()) return;
+  const nascoste = hcAttNascoste();
+  const att = (hc.voci.get(hcIso(hcOggi())) || []).filter(v => v.cat === 'att' && !nascoste.has(v.attId));
+  if (!att.length) return;
+  hcPopupIds = att.map(x => x.attId);
+  document.getElementById('att-oggi-data').textContent = hcOggi().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('att-oggi-lista').innerHTML = att.map(x =>
+    `<div class="hc-riga" style="--hc:${HC_CAT.att.col}"><i></i><div><b>${hcEsc(x.tit)}</b><br><small>${hcEsc(x.det)}</small></div></div>`).join('');
+  document.getElementById('att-oggi').classList.add('open');
+}
+function hcNonMostrarePiu(){
+  const nascoste = hcAttNascoste();
+  hcPopupIds.forEach(id => nascoste.add(id));
+  try { localStorage.setItem(hcChiaveNascoste(), JSON.stringify([...nascoste].slice(-500))); } catch (e) {}
+  document.getElementById('att-oggi').classList.remove('open');
 }
 
 // ── Sessione esistente / reset password via link ──
