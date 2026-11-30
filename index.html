@@ -2711,9 +2711,8 @@ function hcFrase(avanti){
   document.getElementById('hc-frase-autore').textContent = 'PDE Hub';
 }
 
-// ── Attività inserite a mano sul giorno (tabella hub_attivita). Funzione nuova: per ora solo questi utenti ──
-const HC_ATT_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
-const hcAttOk = () => HC_ATT_AMMESSI.includes(hc.email);
+// ── Attività inserite a mano sul giorno (tabella hub_attivita): per tutti quelli che vedono il calendario (admin dell'Hub, mai gli agenti) ──
+const hcAttOk = () => document.body.classList.contains('vede-calendario') && !!hc.email;
 const hcNomeDaEmail = e => String(e || '').split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
 
 function hcVoceAttivita(r){
