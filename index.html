@@ -568,11 +568,12 @@ html[data-theme="light"] body.ruolo-interno::after { background-image: var(--fil
 main.home-wide { max-width: 1680px; }
 .home-cal { display: none; }
 body.vede-calendario .home-cal { display: block; margin-bottom: 44px; }
-.hc-row { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+.hc-row { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
 .hc-lato .hc-side { margin-top: 0; }
 .hc-team { margin-top: 26px; }
 .hc-team h5 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-bottom: 10px; }
-.hc-sedi { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
+.hc-sedi { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+.hc-sede-col2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: start; }
 .hc-sede { min-width: 0; padding: 0 18px; }
 .hc-sede:first-child { padding-left: 0; }
 .hc-sede:last-child { padding-right: 0; }
@@ -1152,19 +1153,6 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
 
    <!-- CALENDARIO PDE (admin e responsabili): calendario largo, a destra le attività del giorno, sotto l'organizzazione del team per sede -->
    <section class="home-cal role-hide-agente" id="home-cal" aria-label="Calendario PDE">
-     <div class="home-welcome"><span class="hw-txt">Benvenuto in</span><div class="hub-logo" role="img" aria-label="PDE Hub — Connetti. Accedi. Evolvi."></div></div>
-     <!-- PDE AGENT AI: domande su numeri e app PDE (edge function agente-ai); per ora solo Alberto -->
-     <section class="home-agent" id="home-agent" data-solo-per="alberto.simola@pde.it" style="display:none" aria-label="PDE Agent AI">
-       <div class="ha-head">
-         <span class="ha-title">PDE Agent AI</span><span class="ha-tag">beta</span>
-         <button class="hc-btn ha-nuova" type="button" id="ha-nuova" hidden>Nuova conversazione</button>
-       </div>
-       <form class="ha-form" id="ha-form" autocomplete="off">
-         <input id="ha-q" type="search" maxlength="2000" placeholder="Chiedi su lanci, vendite, editori, app PDE…" aria-label="Domanda per PDE Agent AI">
-         <button type="submit" id="ha-invia">Chiedi</button>
-       </form>
-       <div class="ha-chat" id="ha-chat" aria-live="polite" hidden></div>
-     </section>
      <div class="hc-row">
        <div class="hc-main">
          <div class="hc-head">
@@ -1176,7 +1164,20 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
          <div class="hc-chips" id="hc-chips"></div>
          <div class="hc-grid" id="hc-grid"></div>
        </div>
-       <aside class="hc-lato" aria-label="Attività del giorno">
+       <aside class="hc-lato" aria-label="PDE Hub, PDE Agent AI e attività del giorno">
+         <div class="home-welcome"><span class="hw-txt">Benvenuto in</span><div class="hub-logo" role="img" aria-label="PDE Hub — Connetti. Accedi. Evolvi."></div></div>
+         <!-- PDE AGENT AI: domande su numeri e app PDE (edge function agente-ai); per ora solo Alberto -->
+         <section class="home-agent" id="home-agent" data-solo-per="alberto.simola@pde.it" style="display:none" aria-label="PDE Agent AI">
+           <div class="ha-head">
+             <span class="ha-title">PDE Agent AI</span><span class="ha-tag">beta</span>
+             <button class="hc-btn ha-nuova" type="button" id="ha-nuova" hidden>Nuova conversazione</button>
+           </div>
+           <form class="ha-form" id="ha-form" autocomplete="off">
+             <input id="ha-q" type="search" maxlength="2000" placeholder="Chiedi su lanci, vendite, editori, app PDE…" aria-label="Domanda per PDE Agent AI">
+             <button type="submit" id="ha-invia">Chiedi</button>
+           </form>
+           <div class="ha-chat" id="ha-chat" aria-live="polite" hidden></div>
+         </section>
          <div class="hc-side" id="hc-side"></div>
          <figure class="hc-frase" id="hc-frase">
            <blockquote id="hc-frase-testo"></blockquote>
@@ -2539,12 +2540,17 @@ async function hcDisegnaGiorno(){
     }
     // divisi per sede, nell'ordine Milano, Bologna, Roma (chi non è a Bologna o a Roma è a Milano)
     const sedeDi = p => { const c = cognome(p).split(' ')[0].toLowerCase(); return HC_SEDI.find(s => s.cognomi.includes(c))?.nome || 'Milano'; };
+    const tabella = lista => `<table class="hc-pres"><thead><tr><th>Persona</th><th>Modalità di lavoro</th></tr></thead><tbody>${lista.map(p =>
+      `<tr><td>${hcEsc(cognome(p))}</td><td>${perPersona.get(p).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
     el.innerHTML = `<div class="hc-sedi">${['Milano', 'Bologna', 'Roma'].map(sede => {
       const qui = persone.filter(p => sedeDi(p) === sede);
-      return `<div class="hc-sede"><h6>${sede}</h6>${qui.length
-        ? `<table class="hc-pres"><thead><tr><th>Persona</th><th>Modalità di lavoro</th></tr></thead><tbody>${qui.map(p =>
-            `<tr><td>${hcEsc(cognome(p))}</td><td>${perPersona.get(p).join('<br>')}</td></tr>`).join('')}</tbody></table>`
-        : '<div class="hc-vuoto">Nessuna presenza inserita.</div>'}</div>`;
+      if (!qui.length) return `<div class="hc-sede"><h6>${sede}</h6><div class="hc-vuoto">Nessuna presenza inserita.</div></div>`;
+      // Milano: tante persone, divise a metà su due colonne (la prima ha quella in più se sono dispari)
+      if (sede === 'Milano' && qui.length > 1) {
+        const meta = Math.ceil(qui.length / 2);
+        return `<div class="hc-sede"><h6>${sede}</h6><div class="hc-sede-col2">${tabella(qui.slice(0, meta))}${tabella(qui.slice(meta))}</div></div>`;
+      }
+      return `<div class="hc-sede"><h6>${sede}</h6>${tabella(qui)}</div>`;
     }).join('')}</div>`;
   } catch (e) {
     const el = document.getElementById('hc-pres');
