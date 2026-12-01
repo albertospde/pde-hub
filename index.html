@@ -714,8 +714,12 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-att-form button:disabled { opacity: .55; cursor: wait; }
 .hc-att-form input.hc-att-ora { flex: 0 0 auto; width: 96px; padding: 8px 6px; color-scheme: dark; }
 html[data-theme="light"] .hc-att-form input.hc-att-ora { color-scheme: light; }
-.hc-att-mod { margin: 0; flex: 1; flex-wrap: wrap; }
-.hc-att-mod input:first-child { flex: 1 1 140px; }
+.hc-att-mod { margin: 0; flex: 1; }
+/* testo su tutta la riga, sotto "dalle … alle …" e il pulsante */
+.hc-att-form { flex-wrap: wrap; align-items: center; }
+.hc-att-form > input:first-child { flex: 1 1 100%; }
+.hc-att-dalle { display: inline-flex; align-items: center; gap: 6px; font: 600 11.5px var(--font); color: var(--muted); }
+.hc-att-form button[type=submit] { margin-left: auto; padding: 8px 14px; }
 .hc-att-form button.hc-att-annulla { background: transparent; color: var(--muted); border: 1px solid var(--hc-line); }
 .hc-pres { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .hc-pres th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--border); }
@@ -2561,6 +2565,7 @@ async function hcCarica(){
 function hcBreve(t){
   return String(t)
     .replace(/^ore (\d\d:\d\d) · /, '$1 ')
+    .replace(/^dalle (\d\d:\d\d) alle (\d\d:\d\d) · /, '$1–$2 ')
     .replace(/^Lancio (\S+) · /, 'L$1 ')
     .replace(/^Giro (\d+) \d\d(\d\d) · /, 'G$1/$2 ')
     .replace(/^Note di credito MeLi · export del (\d+)/, 'NdC MeLi $1')
@@ -2629,7 +2634,7 @@ async function hcDisegnaGiorno(){
     : '<div class="hc-vuoto">Nessuna scadenza in questo giorno.</div>';
   const err = (hc.errori || []).length ? `<div class="hc-vuoto">Non caricato: ${hcEsc(hc.errori.join(' · '))}</div>` : '';
   const form = hcAttOk()
-    ? `<form class="hc-att-form" id="hc-att-form" autocomplete="off"><input id="hc-att-testo" maxlength="200" placeholder="Aggiungi un'attività per questo giorno" aria-label="Nuova attività"><input type="time" id="hc-att-ora" class="hc-att-ora" step="300" title="Orario (facoltativo)" aria-label="Orario"><button type="submit">Aggiungi</button></form>`
+    ? `<form class="hc-att-form" id="hc-att-form" autocomplete="off"><input id="hc-att-testo" maxlength="200" placeholder="Aggiungi un'attività per questo giorno" aria-label="Nuova attività">${hcCampiOrario()}<button type="submit">Aggiungi</button></form>`
     : '';
   side.innerHTML = `${err}<h4>Attività di ${hcEsc(titolo)}</h4>${voci}${form}`;
   if (hcAttOk()) {
@@ -2638,7 +2643,7 @@ async function hcDisegnaGiorno(){
       const inp = document.getElementById('hc-att-testo'), testo = inp.value.trim();
       if (!testo) { inp.focus(); return; }
       const btn = e.target.querySelector('button'); btn.disabled = true;
-      try { await hcAggiungiAttivita(d, testo, document.getElementById('hc-att-ora').value); hcDisegna(); document.getElementById('hc-att-testo')?.focus(); }
+      try { const [a, b] = hcLeggiOrario(e.target); await hcAggiungiAttivita(d, testo, a, b); hcDisegna(); document.getElementById('hc-att-testo')?.focus(); }
       catch (er) { btn.disabled = false; alert('Attività non salvata: ' + (er.message || er)); }
     });
     // Modifica (solo chi l'ha inserita): testo e orario direttamente nella riga
@@ -2646,16 +2651,16 @@ async function hcDisegnaGiorno(){
       const id = +b.dataset.attMod, x = v.find(y => y.attId === id), riga = side.querySelector(`[data-att-riga="${id}"]`);
       if (!x || !riga) return;
       riga.innerHTML = `<form class="hc-att-form hc-att-mod" autocomplete="off"><input maxlength="200" value="${hcEsc(x.testo)}" aria-label="Testo dell'attività" required>`
-        + `<input type="time" class="hc-att-ora" step="300" value="${hcEsc(x.ora || '')}" title="Orario (facoltativo)" aria-label="Orario">`
+        + hcCampiOrario(x.ora, x.fine)
         + `<button type="submit">Salva</button><button type="button" class="hc-att-annulla">Annulla</button></form>`;
-      const fm = riga.querySelector('form'), [inT, inO] = fm.querySelectorAll('input');
+      const fm = riga.querySelector('form'), inT = fm.querySelector('input');
       inT.focus();
       fm.querySelector('.hc-att-annulla').addEventListener('click', () => hcDisegnaGiorno());
       fm.addEventListener('submit', async ev => {
         ev.preventDefault();
         const testo = inT.value.trim(); if (!testo) { inT.focus(); return; }
         const bt = fm.querySelector('button[type=submit]'); bt.disabled = true;
-        try { await hcModificaAttivita(id, testo, inO.value); hcDisegna(); }
+        try { const [a, b] = hcLeggiOrario(fm); await hcModificaAttivita(id, testo, a, b); hcDisegna(); }
         catch (er) { bt.disabled = false; alert('Attività non modificata: ' + (er.message || er)); }
       });
     }));
@@ -2861,26 +2866,40 @@ const hcAttOk = () => document.body.classList.contains('vede-calendario') && !!h
 const hcNomeDaEmail = e => String(e || '').split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
 
 const hcOra = o => o ? String(o).slice(0, 5) : '';
+// "ore 10:30 · " oppure "dalle 10:30 alle 12:00 · "
+const hcOrario = (ora, fine) => !ora ? '' : fine ? `dalle ${ora} alle ${fine} · ` : `ore ${ora} · `;
+// campi "dalle … alle …" per aggiunta e modifica; l'orario di fine è facoltativo ma non prima dell'inizio
+const hcCampiOrario = (dalle = '', alle = '') =>
+  `<label class="hc-att-dalle">dalle<input type="time" class="hc-att-ora" step="300" value="${hcEsc(dalle)}" aria-label="Dalle ore"></label>`
+  + `<label class="hc-att-dalle">alle<input type="time" class="hc-att-ora" step="300" value="${hcEsc(alle)}" aria-label="Alle ore"></label>`;
+function hcLeggiOrario(form){
+  const [a, b] = [...form.querySelectorAll('input.hc-att-ora')].map(i => i.value);
+  if (b && !a) throw new Error('Indica anche l\'orario di inizio ("dalle").');
+  if (a && b && b <= a) throw new Error('L\'orario di fine deve essere dopo quello di inizio.');
+  return [a, b];
+}
+const hcSelAtt = 'id,giorno,titolo,ora,ora_fine,creato_da';
 function hcVoceAttivita(r){
-  const ora = hcOra(r.ora);
-  return { cat: 'att', tit: (ora ? `ore ${ora} · ` : '') + r.titolo, testo: r.titolo, ora, det: `Inserita da ${hcNomeDaEmail(r.creato_da)}`, attId: r.id, mia: r.creato_da === hc.email };
+  const ora = hcOra(r.ora), fine = hcOra(r.ora_fine);
+  return { cat: 'att', tit: hcOrario(ora, fine) + r.titolo, testo: r.titolo, ora, fine, det: `Inserita da ${hcNomeDaEmail(r.creato_da)}`, attId: r.id, mia: r.creato_da === hc.email };
 }
 // voci del giorno: quelle con l'orario in ordine di ora, dopo le altre
 const hcOrdinaGiorno = lista => lista.sort((a, b) => (a.ora || '') < (b.ora || '') ? -1 : (a.ora || '') > (b.ora || '') ? 1 : 0);
 async function hcCaricaAttivita(){
   if (!hcAttOk()) return;
   const da = `${hcOggi().getFullYear() - 1}-01-01`;
-  const righe = await hcSelectTutto(() => sb.from('hub_attivita').select('id,giorno,titolo,ora,creato_da').gte('giorno', da).order('id'));
+  const righe = await hcSelectTutto(() => sb.from('hub_attivita').select(hcSelAtt).gte('giorno', da).order('id'));
   righe.forEach(r => hcAggiungi(hcPd(r.giorno), hcVoceAttivita(r)));
+  hc.voci.forEach(lista => hcOrdinaGiorno(lista));
 }
-async function hcAggiungiAttivita(giorno, titolo, ora){
-  const { data, error } = await sb.from('hub_attivita').insert({ giorno: hcIso(giorno), titolo, ora: ora || null }).select('id,giorno,titolo,ora,creato_da').single();
+async function hcAggiungiAttivita(giorno, titolo, ora, fine){
+  const { data, error } = await sb.from('hub_attivita').insert({ giorno: hcIso(giorno), titolo, ora: ora || null, ora_fine: fine || null }).select(hcSelAtt).single();
   if (error) throw error;
   hcAggiungi(giorno, hcVoceAttivita(data));
   hcOrdinaGiorno(hc.voci.get(hcIso(giorno)));
 }
-async function hcModificaAttivita(id, titolo, ora){
-  const { data, error } = await sb.from('hub_attivita').update({ titolo, ora: ora || null }).eq('id', id).select('id,giorno,titolo,ora,creato_da').single();
+async function hcModificaAttivita(id, titolo, ora, fine){
+  const { data, error } = await sb.from('hub_attivita').update({ titolo, ora: ora || null, ora_fine: fine || null }).eq('id', id).select(hcSelAtt).single();
   if (error) throw error;
   hc.voci.forEach((lista, k) => hc.voci.set(k, lista.filter(v => v.attId !== id)));
   hcAggiungi(hcPd(data.giorno), hcVoceAttivita(data));
