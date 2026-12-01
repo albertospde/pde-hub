@@ -2569,18 +2569,12 @@ async function hcCarica(){
     const titTxt = nt ? ` · ${nt} titoli` : '';
     const nota = l.note ? ` · ${l.note}` : '';
     const iscr = hcPd(l.data_iscrizione);
+    // Nel calendario dei lanci solo due cose: il giorno della trasmissione e la settimana di uscita ("L" nella colonna a sinistra).
+    // Consegne a magazzino/libreria e giorni di vendita non si mostrano più (affollavano le celle).
     hcAggiungi(iscr, { cat: 'lanci', tit: `${nome} · trasmissione`, det: `Trasmissione delle prenotazioni del lancio${titTxt}${nota}` });
-    hcAggiungi(hcPd(l.consegna_mag_sopra2000), { cat: 'lanci', tit: `${nome} · consegna magazzino >2000`, det: 'Consegna a magazzino, sopra 2000' });
-    hcAggiungi(hcPd(l.consegna_mag_sotto2000), { cat: 'lanci', tit: `${nome} · consegna magazzino <2000`, det: 'Consegna a magazzino, sotto 2000' });
-    hcAggiungi(hcPd(l.consegna_lib_sopra2000), { cat: 'lanci', tit: `${nome} · consegna libreria >2000`, det: 'Consegna in libreria, sopra 2000' });
-    hcAggiungi(hcPd(l.consegna_lib_sotto2000), { cat: 'lanci', tit: `${nome} · consegna libreria <2000`, det: 'Consegna in libreria, sotto 2000' });
-    // vendita: dal calendario, oppure (come NewsWeek) il lunedì della terza settimana dopo la trasmissione
+    // uscita: dal calendario, oppure (come NewsWeek) il lunedì della terza settimana dopo la trasmissione
     const vSopra = hcPd(l.vendita_sopra2000), vSotto = hcPd(l.vendita_sotto2000);
     const stima = !vSopra && !vSotto && iscr ? hcAdd(hcLun(iscr), 21) : null;
-    const fatt = l.fatturazione_sopra2000 ? ` · fatturazione ${l.fatturazione_sopra2000}` : '';
-    hcAggiungi(vSopra, { cat: 'lanci', tit: `${nome} · in vendita >2000`, det: `Uscita titoli, sopra 2000${titTxt}${fatt}`, forte: true });
-    hcAggiungi(vSotto, { cat: 'lanci', tit: `${nome} · in vendita <2000`, det: `Uscita titoli, sotto 2000${titTxt}`, forte: true });
-    hcAggiungi(stima, { cat: 'lanci', tit: `${nome} · in vendita`, det: `Uscita titoli (data stimata: 3 settimane dopo la trasmissione)${titTxt}`, forte: true });
     // settimana di uscita del lancio (colonna a sinistra del calendario)
     const uscita = vSopra || vSotto || stima;
     if (uscita) {
