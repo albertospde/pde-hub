@@ -2927,6 +2927,9 @@ async function hcModificaAttivita(id, valori){
 // Finestra "Aggiungi un'attività per questo giorno" (anche per modificare): testo, persone di PDE (tranne gli agenti)
 // con selezione multipla o "Seleziona tutti" (= tutta PDE), orario dalle/alle
 let hcPersone = null;   // [{ nome, email }] da hub_persone_pde, caricate alla prima apertura
+// la persona collegata: stessa email, oppure stesso "nome.cognome" con dominio diverso (es. @pde.it per l'accesso, @stage.pde.it nell'anagrafica)
+const hcLocale = e => String(e || '').toLowerCase().split('@')[0];
+const hcSonoIo = p => String(p.email || '').toLowerCase() === hc.email || (!!hcLocale(hc.email) && hcLocale(p.email) === hcLocale(hc.email));
 const hcAn = { giorno: null, id: null };
 async function hcApriAttivita(giorno, x = null){
   hcAn.giorno = giorno; hcAn.id = x ? x.attId : null;
@@ -2947,12 +2950,12 @@ async function hcApriAttivita(giorno, x = null){
     if (error) { box.innerHTML = `<div class="hc-vuoto">Elenco non caricato: ${hcEsc(error.message)}</div>`; return; }
     hcPersone = (data || []).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
     // chi è collegato sta in cima all'elenco
-    const io = hcPersone.findIndex(p => String(p.email || '').toLowerCase() === hc.email);
+    const io = hcPersone.findIndex(hcSonoIo);
     if (io > 0) hcPersone.unshift(hcPersone.splice(io, 1)[0]);
   }
   // nuova attività: già spuntato chi è collegato (si può togliere); modifica: le persone salvate
   const scelte = new Set(x ? x.persone : []);
-  const spunta = p => x ? (x.tutta || scelte.has(p.nome)) : String(p.email || '').toLowerCase() === hc.email;
+  const spunta = p => x ? (x.tutta || scelte.has(p.nome)) : hcSonoIo(p);
   box.innerHTML = `<label class="tutti"><input type="checkbox" id="an-tutti" ${x && x.tutta ? 'checked' : ''}> Seleziona tutti (tutta PDE)</label>`
     + hcPersone.map((p, i) => `<label><input type="checkbox" data-an-p="${i}" ${spunta(p) ? 'checked' : ''}> ${hcEsc(p.nome)}</label>`).join('');
   const tutti = $an('an-tutti'), voci = [...box.querySelectorAll('[data-an-p]')];
