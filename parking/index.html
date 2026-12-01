@@ -14,16 +14,15 @@
   --bg: #0b1128; --surface: rgba(20,28,68,.7); --accent: #00b4e8; --on-accent: #0b1128; --text: #e8eaf8; --muted: #8a92c0;
   --border: rgba(0,180,232,.2); --chip: rgba(255,255,255,.04); --green: #6ccf8e; --gold: #e8c468; --danger: #e06c6c;
 }
-:root[data-theme="light"] {
+:root { --topbar-bg: rgba(8,13,32,.94); --menu-bg: rgba(13,19,52,.97); --danger: #e06c6c; }
+:root[data-theme="light"] { --topbar-bg: rgba(255,255,255,.94); --menu-bg: #ffffff; --danger: #c43e3e;
   --bg: #eef2f9; --surface: #fff; --accent: #0092c2; --on-accent: #fff; --text: #16204a; --muted: #5a6388;
   --border: rgba(26,45,107,.16); --chip: #f4f6fb; --green: #1f8a4c; --gold: #a8781a; --danger: #c43e3e;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, "Segoe UI", sans-serif; padding: 20px 16px 40px; }
-main { max-width: 680px; margin: 0 auto; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, "Segoe UI", sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 18px 16px 40px; }
 .hidden { display: none !important; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
-.logo-box { background: #fff; border-radius: 12px; padding: 8px 12px; display: inline-flex; }
 .aggiornato { font-size: 12px; color: var(--muted); }
 section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-top: 14px; }
 h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
@@ -68,8 +67,36 @@ li.fatto { color: var(--muted); text-decoration: line-through; }
 .cal-pren { border-left: 3px solid var(--c); padding: 1px 0 1px 4px; margin-top: 2px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-pren b { font-weight: 600; }
 @media (max-width: 520px) { .cal-giorno { min-height: 54px; font-size: 10px; } .cal-pren b { display: block; } }
-.link-gestione { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 6px 12px; font: 500 13px Inter, sans-serif; cursor: pointer; }
-.link-gestione[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+/* barra unica in alto, come PDE Hub */
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 16px 0 20px; background: var(--topbar-bg); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
+.tabs { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(0,180,232,.35); background: rgba(0,180,232,.10); color: var(--text); font: 500 13px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.tab:hover { background: rgba(0,180,232,.20); border-color: rgba(0,180,232,.6); }
+.tab.active { background: linear-gradient(135deg, #1f6fe5 0%, #00b4e8 100%); border-color: transparent; color: #fff; font-weight: 600; box-shadow: 0 2px 10px rgba(0,120,220,.35); }
+.tab:focus-visible, .user-btn:focus-visible, .dd-item:focus-visible, .theme-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.user-wrap { position: relative; flex-shrink: 0; }
+.user-btn { display: flex; align-items: center; gap: 8px; background: var(--chip); border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 6px 12px; font: 13px Inter, sans-serif; cursor: pointer; }
+.user-btn:hover { color: var(--text); border-color: var(--accent); }
+.user-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 240px; background: var(--menu-bg); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.35); overflow: hidden; z-index: 50; }
+.menu-email { padding: 12px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); word-break: break-all; }
+.dd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.dd-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.theme-switch { display: flex; gap: 4px; }
+.theme-opt { font: 12px Inter, sans-serif; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
+html:not([data-theme="light"]) .theme-opt[data-set="dark"], html[data-theme="light"] .theme-opt[data-set="light"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.dd-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 16px; font: 13px Inter, sans-serif; color: var(--text); background: none; border: 0; text-align: left; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.dd-item:hover { background: rgba(107,127,232,.1); }
+.dd-item.danger { color: var(--danger); }
+/* benvenuto con il logo */
+.home-welcome { display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 14px 20px 18px; }
+.home-welcome .hw-txt { font-family: Montserrat, Inter, sans-serif; font-size: 13px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: #1f6fe5; }
+.home-welcome .pde-logo { font-size: 26px; }
+@media (max-width: 520px) {
+  .topbar { padding: 0 10px; gap: 8px; }
+  #user-nome { display: none; }
+  .home-welcome .pde-logo { font-size: 20px; }
+}
 .centro { text-align: center; padding: 60px 20px; }
 .centro a { color: var(--accent); }
 @media (max-width: 520px) {
@@ -79,13 +106,31 @@ li.fatto { color: var(--muted); text-decoration: line-through; }
 </style>
 </head>
 <body>
-<main>
-  <div id="blocco" class="centro hidden"></div>
-  <div id="app" class="hidden">
-    <header>
-      <div class="logo-box"><div class="pde-logo" role="img" aria-label="PDE Parking"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>PARKING</span></div><div class="pl-tag"><i class="c0">IL</i> <i class="c1">TUO</i> <i class="c2">POSTO</i></div></div><div class="pl-wing"></div></div></div>
-      <button type="button" class="link-gestione hidden" id="link-gestione" aria-expanded="false">Gestione</button>
-    </header>
+<div id="blocco" class="centro hidden"></div>
+<div id="app" class="hidden">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Sezioni">
+      <button type="button" class="tab active" id="tab-calendario" aria-current="page">Calendario</button>
+      <button type="button" class="tab hidden" id="tab-gestione">Gestione</button>
+    </nav>
+    <div class="user-wrap">
+      <button type="button" class="user-btn" id="user-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5Z"/></svg>
+        <span id="user-nome"></span>
+      </button>
+      <div class="menu hidden" id="menu" role="menu">
+        <div class="menu-email" id="menu-email"></div>
+        <div class="dd-row"><span class="dd-label">Tema</span><div class="theme-switch" role="group" aria-label="Tema">
+          <button type="button" class="theme-opt" data-set="light">Chiaro</button>
+          <button type="button" class="theme-opt" data-set="dark">Scuro</button>
+        </div></div>
+        <a class="dd-item" role="menuitem" href="https://albertospde.github.io/pde-hub/" target="_top">Torna a PDE Hub</a>
+        <button type="button" class="dd-item danger" role="menuitem" id="esci">Esci</button>
+      </div>
+    </div>
+  </div>
+  <main>
+    <div class="home-welcome vista-calendario"><span class="hw-txt">Benvenuto in</span><div class="pde-logo" role="img" aria-label="PDE Parking"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>PARKING</span></div><div class="pl-tag"><i class="c0">IL</i> <i class="c1">TUO</i> <i class="c2">POSTO</i></div></div><div class="pl-wing"></div></div></div>
 
     <section class="gestione hidden">
       <h2>Prossima notte</h2>
@@ -93,7 +138,7 @@ li.fatto { color: var(--muted); text-decoration: line-through; }
       <div class="nota">I flussi partono alle 00:30, dal lunedì al venerdì, e prenotano la data a 14 giorni. Ognuno riceve una mail con l'esito.</div>
     </section>
 
-    <section>
+    <section class="vista-calendario">
       <div class="cal-testa">
         <h2>Calendario prenotazioni</h2>
         <div class="cal-nav">
@@ -142,8 +187,8 @@ li.fatto { color: var(--muted); text-decoration: line-through; }
         <li>Per cambiare giorni o posti, chiedi a Claude: si modificano dentro i flussi Power Automate.</li>
       </ul>
     </section>
-  </div>
-</main>
+  </main>
+</div>
 <script>
 const sb = supabase.createClient('https://tdflwenlylhctxssatax.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q');
 const HUB = 'https://albertospde.github.io/pde-hub/';
@@ -225,22 +270,47 @@ function blocca(titolo, testo) {
   $('blocco').classList.remove('hidden');
 }
 
+function mostraVista(gestione) {
+  document.querySelectorAll('.vista-calendario').forEach(s => s.classList.toggle('hidden', gestione));
+  document.querySelectorAll('.gestione').forEach(s => s.classList.toggle('hidden', !gestione));
+  [['tab-calendario', !gestione], ['tab-gestione', gestione]].forEach(([id, on]) => {
+    $(id).classList.toggle('active', on);
+    if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  });
+}
+function apriMenu(apri) {
+  $('menu').classList.toggle('hidden', !apri);
+  $('user-btn').setAttribute('aria-expanded', String(apri));
+}
+$('user-btn').onclick = e => { e.stopPropagation(); apriMenu($('menu').classList.contains('hidden')); };
+document.addEventListener('click', e => { if (!$('menu').contains(e.target)) apriMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') apriMenu(false); });
+document.querySelectorAll('.theme-opt').forEach(b => b.onclick = () => {
+  const chiaro = b.dataset.set === 'light';
+  if (chiaro) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem('pde-hub-theme', chiaro ? 'light' : 'dark'); } catch (e) {}
+});
+$('tab-calendario').onclick = () => mostraVista(false);
+$('tab-gestione').onclick = () => mostraVista(true);
+$('esci').onclick = async () => {
+  // Esce solo da questa scheda: non disconnette Hub e altre app PDE che condividono la sessione.
+  await sb.auth.signOut({ scope: 'local' });
+  location.reload();
+};
+
 (async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return blocca('Accesso richiesto', 'Apri PDE Parking da PDE Hub.');
+  const email = session.user.email || '';
+  $('user-nome').textContent = email.split('@')[0];
+  $('menu-email').textContent = email;
   $('app').classList.remove('hidden');
   caricaCalendario();
-  // Le sezioni di gestione restano disponibili solo ad Alberto (la riga di configurazione è leggibile solo da lui).
+  // La scheda Gestione compare solo ad Alberto (la riga di configurazione è leggibile solo da lui).
   const { data } = await sb.from('parking_config').select('id').maybeSingle();
   if (data) {
     disegna();
-    const link = $('link-gestione');
-    link.classList.remove('hidden');
-    link.onclick = () => {
-      const aperto = link.getAttribute('aria-expanded') !== 'true';
-      link.setAttribute('aria-expanded', String(aperto));
-      document.querySelectorAll('.gestione').forEach(s => s.classList.toggle('hidden', !aperto));
-    };
+    $('tab-gestione').classList.remove('hidden');
   }
 })();
 </script>
