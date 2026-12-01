@@ -2946,10 +2946,15 @@ async function hcApriAttivita(giorno, x = null){
     const { data, error } = await sb.rpc('hub_persone_pde');
     if (error) { box.innerHTML = `<div class="hc-vuoto">Elenco non caricato: ${hcEsc(error.message)}</div>`; return; }
     hcPersone = (data || []).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    // chi è collegato sta in cima all'elenco
+    const io = hcPersone.findIndex(p => String(p.email || '').toLowerCase() === hc.email);
+    if (io > 0) hcPersone.unshift(hcPersone.splice(io, 1)[0]);
   }
+  // nuova attività: già spuntato chi è collegato (si può togliere); modifica: le persone salvate
   const scelte = new Set(x ? x.persone : []);
+  const spunta = p => x ? (x.tutta || scelte.has(p.nome)) : String(p.email || '').toLowerCase() === hc.email;
   box.innerHTML = `<label class="tutti"><input type="checkbox" id="an-tutti" ${x && x.tutta ? 'checked' : ''}> Seleziona tutti (tutta PDE)</label>`
-    + hcPersone.map((p, i) => `<label><input type="checkbox" data-an-p="${i}" ${x && (x.tutta || scelte.has(p.nome)) ? 'checked' : ''}> ${hcEsc(p.nome)}</label>`).join('');
+    + hcPersone.map((p, i) => `<label><input type="checkbox" data-an-p="${i}" ${spunta(p) ? 'checked' : ''}> ${hcEsc(p.nome)}</label>`).join('');
   const tutti = $an('an-tutti'), voci = [...box.querySelectorAll('[data-an-p]')];
   tutti.addEventListener('change', () => voci.forEach(c => { c.checked = tutti.checked; }));
   voci.forEach(c => c.addEventListener('change', () => { tutti.checked = voci.every(v => v.checked); }));
@@ -3033,6 +3038,39 @@ async function hcAvvia(email){
   catch (e) { (hc.errori = hc.errori || []).push(`eventi: ${e.message || e}`); }
   hcDisegna();
   hcPopupOggi();
+  hcAggiornamentoAutomatico();
+}
+
+// ── Calendario live, senza ricaricare la pagina ──
+// Ogni modifica alle tabelle del calendario (attività, lanci, giri, eventi, presenze, trasferte) aggiorna con un trigger
+// la riga unica di hub_calendario_segnale: l'Hub la ascolta con Supabase Realtime e ricarica il calendario.
+// Di riserva: ogni 10 minuti e quando si torna sulla finestra (es. dopo che il PC è stato in stand-by).
+let hcRicaricando = false, hcRicaricaTimer = null, hcRicaricaDiNuovo = false;
+async function hcRicarica(){
+  if (!hc.avviato) return;
+  // se arriva un'altra modifica mentre sta già ricaricando, ricarica ancora una volta alla fine
+  if (hcRicaricando) { hcRicaricaDiNuovo = true; return; }
+  hcRicaricando = true; hcRicaricaDiNuovo = false;
+  const voci = hc.voci, sett = hc.lanciSett;
+  try {
+    try { await hcCarica(); } catch (e) { hc.voci = voci; hc.lanciSett = sett; return; }
+    try { await hcCaricaAttivita(); } catch (e) {}
+    try { await hcCaricaEventi(); } catch (e) {}
+    hcDisegna();
+  } finally {
+    hcRicaricando = false;
+    if (hcRicaricaDiNuovo) hcRicaricaPresto();
+  }
+}
+const hcRicaricaPresto = () => { clearTimeout(hcRicaricaTimer); hcRicaricaTimer = setTimeout(hcRicarica, 700); };
+function hcAggiornamentoAutomatico(){
+  if (document.body.classList.contains('vede-calendario')) {
+    sb.channel('hub-calendario')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_calendario_segnale' }, hcRicaricaPresto)
+      .subscribe();
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') hcRicarica(); }, 600000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hcRicaricaPresto(); });
 }
 
 // Popup all'apertura dell'Hub con le attività di oggi inserite a mano (non quelle automatiche: lanci, giri, ecc.).
