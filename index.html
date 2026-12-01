@@ -697,6 +697,36 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .hc-piu { font-size: 11px; color: var(--muted); font-weight: 700; padding-left: 3px; }
+/* Celle tutte della stessa altezza (non crescono con le voci): una riga per voce, il resto in "+N" e nel dettaglio a destra.
+   "Espandi" (hc-grid.espanso) mostra tutte le voci e lascia crescere le righe. */
+.hc-day, .hc-wk { height: 96px; }
+.hc-day { position: relative; overflow: hidden; }
+.hc-day .hc-ev { display: block; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 0; }
+.hc-grid.espanso .hc-day, .hc-grid.espanso .hc-wk { height: auto; min-height: 96px; }
+.hc-grid.espanso .hc-day .hc-ev { white-space: normal; display: -webkit-box; }
+.hc-add {
+  position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 7px; padding: 0;
+  border: 1px solid var(--hc-line); background: var(--blue-deep); color: var(--accent);
+  font: 700 15px/1 var(--font); cursor: pointer; opacity: 0; transition: opacity .15s;
+}
+.hc-day:hover .hc-add, .hc-day.sel .hc-add, .hc-add:focus-visible { opacity: 1; }
+.hc-add:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (hover: none) { .hc-add { opacity: .85; } }
+.hc-side .hc-att-nuova { width: 100%; margin-top: 12px; border: 1px dashed var(--hc-line); background: transparent; color: var(--accent);
+  border-radius: 10px; padding: 9px 12px; font: 700 12.5px var(--font); cursor: pointer; }
+.hc-side .hc-att-nuova:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* Finestra "Aggiungi un'attività": persone (selezione multipla o tutta PDE) e orario dalle/alle */
+#att-nuova .box { max-width: 460px; }
+.an-persone { border: 1px solid var(--border); border-radius: 12px; max-height: 210px; overflow-y: auto; padding: 4px 0; margin-bottom: 4px; }
+.an-persone label { display: flex; align-items: center; gap: 9px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.an-persone label:hover { background: rgba(0,180,232,.08); }
+.an-persone label.tutti { font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 7px; margin-bottom: 3px; }
+.an-persone input { accent-color: var(--accent); width: 15px; height: 15px; }
+.an-orario { display: flex; gap: 12px; }
+.an-orario > div { flex: 1; }
+.an-orario input { color-scheme: dark; }
+html[data-theme="light"] .an-orario input { color-scheme: light; }
+.an-err { color: var(--danger); font-size: 12.5px; min-height: 1em; margin-top: 8px; }
 .hc-side { margin-top: 14px; }
 .hc-side h4 { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
 .hc-side h5 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 14px 0 6px; }
@@ -707,20 +737,6 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-riga > div { flex: 1; min-width: 0; }
 .hc-att-del { flex-shrink: 0; border: none; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
 .hc-att-del:hover { color: var(--danger); }
-.hc-att-form { display: flex; gap: 8px; margin-top: 12px; }
-.hc-att-form input { flex: 1; min-width: 0; background: var(--blue-deep); color: var(--text); border: 1px solid var(--hc-line); border-radius: 10px; padding: 8px 11px; font: 500 13px var(--font); }
-.hc-att-form input:focus { outline: none; border-color: var(--accent); }
-.hc-att-form button { border: none; border-radius: 10px; padding: 0 14px; cursor: pointer; color: #fff; font: 700 12.5px var(--font); background: linear-gradient(135deg, var(--blue) 0%, var(--accent) 100%); }
-.hc-att-form button:disabled { opacity: .55; cursor: wait; }
-.hc-att-form input.hc-att-ora { flex: 0 0 auto; width: 96px; padding: 8px 6px; color-scheme: dark; }
-html[data-theme="light"] .hc-att-form input.hc-att-ora { color-scheme: light; }
-.hc-att-mod { margin: 0; flex: 1; }
-/* testo su tutta la riga, sotto "dalle … alle …" e il pulsante */
-.hc-att-form { flex-wrap: wrap; align-items: center; }
-.hc-att-form > input:first-child { flex: 1 1 100%; }
-.hc-att-dalle { display: inline-flex; align-items: center; gap: 6px; font: 600 11.5px var(--font); color: var(--muted); }
-.hc-att-form button[type=submit] { margin-left: auto; padding: 8px 14px; }
-.hc-att-form button.hc-att-annulla { background: transparent; color: var(--muted); border: 1px solid var(--hc-line); }
 .hc-pres { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .hc-pres th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--border); }
 .hc-pres td { padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -1213,6 +1229,7 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
            <div class="hc-title" id="hc-title"></div>
            <button class="hc-btn" type="button" data-hc-m="1" aria-label="Mese successivo">›</button>
            <button class="hc-btn" type="button" data-hc-m="0">Oggi</button>
+           <button class="hc-btn" type="button" id="hc-espandi" aria-pressed="false" title="Mostra tutte le voci di ogni giorno">Espandi</button>
          </div>
          <div class="hc-chips" id="hc-chips"></div>
          <div class="hc-grid" id="hc-grid"></div>
@@ -1544,6 +1561,29 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
       <button class="btn btn-ghost" onclick="document.getElementById('att-oggi').classList.remove('open')">Chiudi</button>
       <button class="btn btn-primary" onclick="hcNonMostrarePiu()">Non mostrare più</button>
     </div>
+  </div>
+</div>
+
+<!-- ── AGGIUNGI / MODIFICA ATTIVITÀ DEL GIORNO (dal "+" nel calendario o dal dettaglio del giorno) ── -->
+<div class="modal-back" id="att-nuova" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="box">
+    <form id="an-form" autocomplete="off">
+      <div class="box-title" id="an-titolo">Aggiungi un'attività per questo giorno</div>
+      <div class="box-sub" id="an-data"></div>
+      <label class="field-label" for="an-testo">Attività</label>
+      <input class="field-input" id="an-testo" maxlength="200" required placeholder="Es. riunione commerciale, visita in libreria…">
+      <label class="field-label">Persone di PDE</label>
+      <div class="an-persone" id="an-persone"><div class="hc-vuoto">Caricamento…</div></div>
+      <div class="an-orario">
+        <div><label class="field-label" for="an-dalle">Dalle</label><input class="field-input" type="time" step="300" id="an-dalle"></div>
+        <div><label class="field-label" for="an-alle">Alle</label><input class="field-input" type="time" step="300" id="an-alle"></div>
+      </div>
+      <div class="an-err" id="an-err"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" onclick="document.getElementById('att-nuova').classList.remove('open')">Annulla</button>
+        <button class="btn btn-primary" type="submit" id="an-ok">Conferma</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2600,18 +2640,25 @@ function hcDisegna(){
     const settOggi = lun.getTime() === lunOggi.getTime();
     h += `<div class="hc-wk${settOggi ? ' sett-oggi' : ''}" title="${lanciW.length ? 'In libreria questa settimana: lancio ' + hcEsc(lanciW.join(', ')) : ''}">S${hcSettIso(lun)}${lanciW.map(n => `<b>L${hcEsc(n)}</b>`).join('')}</div>`;
     for (let i = 0; i < 7; i++) {
-      const d = hcAdd(lun, i), v = hcVociGiorno(d), max = 3;
+      // celle fisse: fino a 3 voci, oltre 2 voci + "+N altri" (tutte nel dettaglio a destra); espanso: tutte
+      const d = hcAdd(lun, i), v = hcVociGiorno(d), max = hc.espanso ? Infinity : v.length > 3 ? 2 : 3;
       const fest = v.some(x => x.cat === 'fest') || hcVociCalcolate(d).some(x => x.cat === 'fest');
       const cls = ['hc-day', i > 4 && 'we', settOggi && 'sett-oggi', fest && 'fest', d.getMonth() !== m.getMonth() && 'fuori',
         d.getTime() === o.getTime() && 'oggi', hc.giorno && d.getTime() === hc.giorno.getTime() && 'sel'].filter(Boolean).join(' ');
       h += `<div class="${cls}" data-hc-g="${hcIso(d)}"><span class="hc-n">${d.getDate()}</span>`
+        + (hcAttOk() ? `<button type="button" class="hc-add" data-hc-add="${hcIso(d)}" title="Aggiungi un'attività il ${d.getDate()} ${HC_MESI[d.getMonth()]}" aria-label="Aggiungi un'attività">+</button>` : '')
         + v.slice(0, max).map(x => `<span class="hc-ev" style="--hc:${HC_CAT[x.cat].col}" title="${hcEsc(x.tit + (x.det ? ' — ' + x.det : ''))}">${hcEsc(hcBreve(x.tit))}</span>`).join('')
-        + (v.length > max ? `<span class="hc-piu">+${v.length - max}</span>` : '') + '</div>';
+        + (v.length > max ? `<span class="hc-piu">+${v.length - max} altr${v.length - max === 1 ? 'a' : 'e'}</span>` : '') + '</div>';
     }
   }
   const grid = document.getElementById('hc-grid');
   grid.innerHTML = h;
+  grid.classList.toggle('espanso', !!hc.espanso);
   grid.querySelectorAll('[data-hc-g]').forEach(c => c.addEventListener('click', () => { hc.giorno = hcPd(c.dataset.hcG); hcDisegna(); }));
+  // "+" nel giorno: seleziona il giorno e apre la finestra per aggiungere un'attività
+  grid.querySelectorAll('[data-hc-add]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation(); hc.giorno = hcPd(b.dataset.hcAdd); hcDisegna(); hcApriAttivita(hc.giorno);
+  }));
   hcDisegnaGiorno();
 }
 
@@ -2633,36 +2680,14 @@ async function hcDisegnaGiorno(){
         + (x.cat === 'att' && x.mia ? `<button type="button" class="hc-att-del" data-att-mod="${x.attId}" title="Modifica questa attività" aria-label="Modifica attività">✎</button><button type="button" class="hc-att-del" data-att-del="${x.attId}" title="Elimina questa attività" aria-label="Elimina attività">×</button>` : '') + '</div>').join('')
     : '<div class="hc-vuoto">Nessuna scadenza in questo giorno.</div>';
   const err = (hc.errori || []).length ? `<div class="hc-vuoto">Non caricato: ${hcEsc(hc.errori.join(' · '))}</div>` : '';
-  const form = hcAttOk()
-    ? `<form class="hc-att-form" id="hc-att-form" autocomplete="off"><input id="hc-att-testo" maxlength="200" placeholder="Aggiungi un'attività per questo giorno" aria-label="Nuova attività">${hcCampiOrario()}<button type="submit">Aggiungi</button></form>`
-    : '';
+  const form = hcAttOk() ? `<button type="button" class="hc-att-nuova" id="hc-att-nuova">+ Aggiungi un'attività per questo giorno</button>` : '';
   side.innerHTML = `${err}<h4>Attività di ${hcEsc(titolo)}</h4>${voci}${form}`;
   if (hcAttOk()) {
-    document.getElementById('hc-att-form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const inp = document.getElementById('hc-att-testo'), testo = inp.value.trim();
-      if (!testo) { inp.focus(); return; }
-      const btn = e.target.querySelector('button'); btn.disabled = true;
-      try { const [a, b] = hcLeggiOrario(e.target); await hcAggiungiAttivita(d, testo, a, b); hcDisegna(); document.getElementById('hc-att-testo')?.focus(); }
-      catch (er) { btn.disabled = false; alert('Attività non salvata: ' + (er.message || er)); }
-    });
-    // Modifica (solo chi l'ha inserita): testo e orario direttamente nella riga
+    document.getElementById('hc-att-nuova').addEventListener('click', () => hcApriAttivita(d));
+    // Modifica (solo chi l'ha inserita): stessa finestra dell'aggiunta, già compilata
     side.querySelectorAll('[data-att-mod]').forEach(b => b.addEventListener('click', () => {
-      const id = +b.dataset.attMod, x = v.find(y => y.attId === id), riga = side.querySelector(`[data-att-riga="${id}"]`);
-      if (!x || !riga) return;
-      riga.innerHTML = `<form class="hc-att-form hc-att-mod" autocomplete="off"><input maxlength="200" value="${hcEsc(x.testo)}" aria-label="Testo dell'attività" required>`
-        + hcCampiOrario(x.ora, x.fine)
-        + `<button type="submit">Salva</button><button type="button" class="hc-att-annulla">Annulla</button></form>`;
-      const fm = riga.querySelector('form'), inT = fm.querySelector('input');
-      inT.focus();
-      fm.querySelector('.hc-att-annulla').addEventListener('click', () => hcDisegnaGiorno());
-      fm.addEventListener('submit', async ev => {
-        ev.preventDefault();
-        const testo = inT.value.trim(); if (!testo) { inT.focus(); return; }
-        const bt = fm.querySelector('button[type=submit]'); bt.disabled = true;
-        try { const [a, b] = hcLeggiOrario(fm); await hcModificaAttivita(id, testo, a, b); hcDisegna(); }
-        catch (er) { bt.disabled = false; alert('Attività non modificata: ' + (er.message || er)); }
-      });
+      const x = v.find(y => y.attId === +b.dataset.attMod);
+      if (x) hcApriAttivita(d, x);
     }));
     side.querySelectorAll('[data-att-del]').forEach(b => b.addEventListener('click', async () => {
       if (!confirm('Eliminare questa attività?')) return;
@@ -2868,20 +2893,12 @@ const hcNomeDaEmail = e => String(e || '').split('@')[0].split('.').map(s => s.c
 const hcOra = o => o ? String(o).slice(0, 5) : '';
 // "ore 10:30 · " oppure "dalle 10:30 alle 12:00 · "
 const hcOrario = (ora, fine) => !ora ? '' : fine ? `dalle ${ora} alle ${fine} · ` : `ore ${ora} · `;
-// campi "dalle … alle …" per aggiunta e modifica; l'orario di fine è facoltativo ma non prima dell'inizio
-const hcCampiOrario = (dalle = '', alle = '') =>
-  `<label class="hc-att-dalle">dalle<input type="time" class="hc-att-ora" step="300" value="${hcEsc(dalle)}" aria-label="Dalle ore"></label>`
-  + `<label class="hc-att-dalle">alle<input type="time" class="hc-att-ora" step="300" value="${hcEsc(alle)}" aria-label="Alle ore"></label>`;
-function hcLeggiOrario(form){
-  const [a, b] = [...form.querySelectorAll('input.hc-att-ora')].map(i => i.value);
-  if (b && !a) throw new Error('Indica anche l\'orario di inizio ("dalle").');
-  if (a && b && b <= a) throw new Error('L\'orario di fine deve essere dopo quello di inizio.');
-  return [a, b];
-}
-const hcSelAtt = 'id,giorno,titolo,ora,ora_fine,creato_da';
+const hcSelAtt = 'id,giorno,titolo,ora,ora_fine,persone,tutta_pde,creato_da';
 function hcVoceAttivita(r){
-  const ora = hcOra(r.ora), fine = hcOra(r.ora_fine);
-  return { cat: 'att', tit: hcOrario(ora, fine) + r.titolo, testo: r.titolo, ora, fine, det: `Inserita da ${hcNomeDaEmail(r.creato_da)}`, attId: r.id, mia: r.creato_da === hc.email };
+  const ora = hcOra(r.ora), fine = hcOra(r.ora_fine), persone = r.persone || [];
+  const chi = r.tutta_pde ? 'Tutta PDE' : persone.length ? 'Con ' + persone.join(', ') : '';
+  return { cat: 'att', tit: hcOrario(ora, fine) + r.titolo, testo: r.titolo, ora, fine, persone, tutta: !!r.tutta_pde,
+    det: [chi, `inserita da ${hcNomeDaEmail(r.creato_da)}`].filter(Boolean).join(' · '), attId: r.id, mia: r.creato_da === hc.email };
 }
 // voci del giorno: quelle con l'orario in ordine di ora, dopo le altre
 const hcOrdinaGiorno = lista => lista.sort((a, b) => (a.ora || '') < (b.ora || '') ? -1 : (a.ora || '') > (b.ora || '') ? 1 : 0);
@@ -2892,19 +2909,69 @@ async function hcCaricaAttivita(){
   righe.forEach(r => hcAggiungi(hcPd(r.giorno), hcVoceAttivita(r)));
   hc.voci.forEach(lista => hcOrdinaGiorno(lista));
 }
-async function hcAggiungiAttivita(giorno, titolo, ora, fine){
-  const { data, error } = await sb.from('hub_attivita').insert({ giorno: hcIso(giorno), titolo, ora: ora || null, ora_fine: fine || null }).select(hcSelAtt).single();
+// valori = { titolo, ora, ora_fine, persone, tutta_pde }
+async function hcAggiungiAttivita(giorno, valori){
+  const { data, error } = await sb.from('hub_attivita').insert({ giorno: hcIso(giorno), ...valori }).select(hcSelAtt).single();
   if (error) throw error;
   hcAggiungi(giorno, hcVoceAttivita(data));
   hcOrdinaGiorno(hc.voci.get(hcIso(giorno)));
 }
-async function hcModificaAttivita(id, titolo, ora, fine){
-  const { data, error } = await sb.from('hub_attivita').update({ titolo, ora: ora || null, ora_fine: fine || null }).eq('id', id).select(hcSelAtt).single();
+async function hcModificaAttivita(id, valori){
+  const { data, error } = await sb.from('hub_attivita').update(valori).eq('id', id).select(hcSelAtt).single();
   if (error) throw error;
   hc.voci.forEach((lista, k) => hc.voci.set(k, lista.filter(v => v.attId !== id)));
   hcAggiungi(hcPd(data.giorno), hcVoceAttivita(data));
   hcOrdinaGiorno(hc.voci.get(data.giorno));
 }
+
+// Finestra "Aggiungi un'attività per questo giorno" (anche per modificare): testo, persone di PDE (tranne gli agenti)
+// con selezione multipla o "Seleziona tutti" (= tutta PDE), orario dalle/alle
+let hcPersone = null;   // [{ nome, email }] da hub_persone_pde, caricate alla prima apertura
+const hcAn = { giorno: null, id: null };
+async function hcApriAttivita(giorno, x = null){
+  hcAn.giorno = giorno; hcAn.id = x ? x.attId : null;
+  const $an = id => document.getElementById(id);
+  $an('an-titolo').textContent = x ? 'Modifica attività' : 'Aggiungi un\'attività per questo giorno';
+  $an('an-data').textContent = giorno.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $an('an-testo').value = x ? x.testo : '';
+  $an('an-dalle').value = x ? x.ora || '' : '';
+  $an('an-alle').value = x ? x.fine || '' : '';
+  $an('an-err').textContent = '';
+  $an('an-ok').disabled = false;
+  $an('att-nuova').classList.add('open');
+  setTimeout(() => $an('an-testo').focus(), 30);
+  const box = $an('an-persone');
+  if (!hcPersone) {
+    box.innerHTML = '<div class="hc-vuoto">Caricamento…</div>';
+    const { data, error } = await sb.rpc('hub_persone_pde');
+    if (error) { box.innerHTML = `<div class="hc-vuoto">Elenco non caricato: ${hcEsc(error.message)}</div>`; return; }
+    hcPersone = (data || []).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  }
+  const scelte = new Set(x ? x.persone : []);
+  box.innerHTML = `<label class="tutti"><input type="checkbox" id="an-tutti" ${x && x.tutta ? 'checked' : ''}> Seleziona tutti (tutta PDE)</label>`
+    + hcPersone.map((p, i) => `<label><input type="checkbox" data-an-p="${i}" ${x && (x.tutta || scelte.has(p.nome)) ? 'checked' : ''}> ${hcEsc(p.nome)}</label>`).join('');
+  const tutti = $an('an-tutti'), voci = [...box.querySelectorAll('[data-an-p]')];
+  tutti.addEventListener('change', () => voci.forEach(c => { c.checked = tutti.checked; }));
+  voci.forEach(c => c.addEventListener('change', () => { tutti.checked = voci.every(v => v.checked); }));
+}
+document.getElementById('an-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const $an = id => document.getElementById(id), err = $an('an-err');
+  const titolo = $an('an-testo').value.trim(), ora = $an('an-dalle').value, fine = $an('an-alle').value;
+  if (!titolo) { $an('an-testo').focus(); return; }
+  if (fine && !ora) { err.textContent = 'Indica anche l\'orario di inizio ("dalle").'; return; }
+  if (ora && fine && fine <= ora) { err.textContent = 'L\'orario di fine deve essere dopo quello di inizio.'; return; }
+  const voci = [...document.querySelectorAll('#an-persone [data-an-p]')];
+  const tutta = voci.length > 0 && voci.every(c => c.checked);
+  const persone = tutta ? [] : voci.filter(c => c.checked).map(c => hcPersone[+c.dataset.anP].nome);
+  const valori = { titolo, ora: ora || null, ora_fine: fine || null, persone, tutta_pde: tutta };
+  $an('an-ok').disabled = true; err.textContent = '';
+  try {
+    if (hcAn.id) await hcModificaAttivita(hcAn.id, valori); else await hcAggiungiAttivita(hcAn.giorno, valori);
+    $an('att-nuova').classList.remove('open');
+    hcDisegna();
+  } catch (er) { $an('an-ok').disabled = false; err.textContent = 'Attività non salvata: ' + (er.message || er); }
+});
 
 // ── Eventi di BookUp Events Edition (editori e interni PDE): nuova funzione, per ora solo per questi utenti ──
 const HC_EV_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
@@ -2947,6 +3014,16 @@ async function hcAvvia(email){
     if (k === 0) hc.giorno = null;
     hcDisegna();
   }));
+  // Espandi / Compatta: celle a misura fissa o tutte le voci di ogni giorno (scelta ricordata nel browser)
+  const esp = document.getElementById('hc-espandi');
+  const segnaEsp = () => { esp.textContent = hc.espanso ? 'Compatta' : 'Espandi'; esp.setAttribute('aria-pressed', hc.espanso); };
+  try { hc.espanso = localStorage.getItem('hub-cal-espanso') === '1'; } catch (e) {}
+  segnaEsp();
+  esp.addEventListener('click', () => {
+    hc.espanso = !hc.espanso; segnaEsp();
+    try { localStorage.setItem('hub-cal-espanso', hc.espanso ? '1' : '0'); } catch (e) {}
+    hcDisegna();
+  });
   hcDisegna();
   try { await hcCarica(); }
   catch (e) { document.getElementById('hc-side').insertAdjacentHTML('afterbegin', `<div class="hc-vuoto">Calendario non caricato: ${hcEsc(e.message || e)}</div>`); }
