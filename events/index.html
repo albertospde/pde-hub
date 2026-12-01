@@ -100,7 +100,7 @@
   .kpi .val{font-size:28px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
   .kpi .foot{font-size:13px;color:var(--text-dim)}
   .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
-  .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.ko{background:var(--ko-bg);color:var(--ko)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.mut{background:var(--card-2);color:var(--text-dim)}
+  .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.ko{background:var(--ko-bg);color:var(--ko)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.mut{background:var(--card-2);color:var(--text-dim)} .pill.info{background:var(--info-bg);color:var(--info)}
   .sez{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text-dim);white-space:nowrap}
   .sez::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--sc)}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -238,6 +238,8 @@
 const SUPABASE_URL = 'https://tdflwenlylhctxssatax.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Per ora l'app è visibile solo a questi utenti PDE (come la card nel Hub: data-solo-per)
+const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
 
 /* Le sezioni: "Editori" arriva dalla BookUp Publisher Edition (tabella ed_eventi), le altre sono gestite qui (ev_eventi). */
 const SEZ = {
@@ -306,6 +308,11 @@ function dove(e){
   const s = e.salone_id && salone(e.salone_id), b = e.bookclub_id && club(e.bookclub_id);
   return [s && s.nome, b && b.nome, e.luogo, e.citta && (e.citta + (e.provincia ? ` (${e.provincia})` : ''))].filter(Boolean).join(' · ');
 }
+// A chi è visibile un evento: proposto dall'editore (Publisher) → quell'editore; inserito da PDE → solo PDE, tutti gli editori o un editore
+const visTesto = e => e.origine === 'publisher' ? `Proposto da ${e.editore || 'editore'}` : e.visibilita === 'tutti' ? 'Visibile a tutti gli editori'
+  : e.visibilita === 'editore' ? `Visibile a ${e.editore || e.codice_editore}` : 'Solo PDE';
+const visPill = e => `<span class="pill ${e.origine === 'publisher' || e.visibilita !== 'pde' ? 'info' : 'mut'}">${esc(visTesto(e))}</span>`;
+const oraTesto = o => o ? 'ore ' + String(o).slice(0, 5) : '';
 const pillStato = s => s === 'Confermato' ? '<span class="pill ok">Confermato</span>' : s === 'Annullato' ? '<span class="pill ko">Annullato</span>' : '<span class="pill warn">Da approvare</span>';
 
 /* ---------- menu ---------- */
@@ -399,7 +406,7 @@ function disegnaCal(){
 function voceCal(v){
   if (v.salone) return `<button type="button" class="ev span" style="--sc:${SEZ.Salone.col}" data-sal="${v.salone.id}" title="${esc(v.salone.nome)}">${esc(v.salone.nome)}</button>`;
   const e = v.ev, cls = e.stato === 'Proposto' ? 'prop' : e.stato === 'Annullato' ? 'ann' : '';
-  return `<button type="button" class="ev ${cls}" style="--sc:${SEZ[e.sezione].col}" data-ev="${e.id}" title="${esc(e.titolo)}">${e.ora ? esc(e.ora) + ' ' : ''}${esc(e.titolo)}</button>`;
+  return `<button type="button" class="ev ${cls}" style="--sc:${SEZ[e.sezione].col}" data-ev="${e.id}" title="${esc((e.ora ? oraTesto(e.ora) + ' · ' : '') + e.titolo + ' · ' + visTesto(e))}">${e.ora ? esc(String(e.ora).slice(0, 5)) + ' ' : ''}${esc(e.titolo)}</button>`;
 }
 function disegnaLato(){
   const o = oggi();
@@ -427,24 +434,24 @@ function rigaEvento(e, { compatta = false, azioni = false } = {}){
   const s = SEZ[e.sezione];
   const meta = [
     `<span class="sez" style="--sc:${s.col}">${s.nome}</span>`,
-    e.editore && `<span>${esc(e.editore)}</span>`,
+    visPill(e),
     e.autore && `<span>con ${esc(e.autore)}</span>`,
     dove(e) && `<span>${esc(dove(e))}</span>`,
     e.da_individuare && '<span class="pill warn">Libreria da individuare</span>',
   ].filter(Boolean).join('');
   const az = azioni && e.stato === 'Proposto'
-    ? `<button class="btn sm ok" data-st="Confermato" data-id="${e.id}" data-sz="${e.sezione}">✓ Conferma</button><button class="btn sm ko" data-st="Annullato" data-id="${e.id}" data-sz="${e.sezione}">Annulla</button>`
+    ? `<button class="btn sm ok" data-st="Confermato" data-id="${e.id}" data-or="${e.origine}">✓ Conferma</button><button class="btn sm ko" data-st="Annullato" data-id="${e.id}" data-or="${e.origine}">Annulla</button>`
     : '';
   return `<div class="riga" data-ev="${e.id}" style="--sc:${s.col}">
     <div class="data-box"><b>${e.d.getDate()}</b><span>${MESI_B[e.d.getMonth()]}${compatta ? '' : ' ' + String(e.d.getFullYear()).slice(2)}</span></div>
-    <div style="min-width:0"><div class="tit">${e.ora ? esc(e.ora) + ' · ' : ''}${esc(e.titolo)}${e.df ? ` <span class="pill mut">fino al ${fmtB(e.df)}</span>` : ''}</div><div class="meta">${meta}</div></div>
+    <div style="min-width:0"><div class="tit">${e.ora ? esc(oraTesto(e.ora)) + ' · ' : ''}${esc(e.titolo)}${e.df ? ` <span class="pill mut">fino al ${fmtB(e.df)}</span>` : ''}</div><div class="meta">${meta}</div></div>
     <div class="azioni">${compatta ? (e.stato !== 'Confermato' ? pillStato(e.stato) : '') : pillStato(e.stato)}${az}</div>
   </div>`;
 }
 function collegaRighe(el){
   el.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', async ev => {
     ev.stopPropagation(); b.disabled = true;
-    try { await rpc('ev_evento_stato', { p_sezione: b.dataset.sz, p_id: b.dataset.id, p_stato: b.dataset.st }); await carica(); toast(b.dataset.st === 'Confermato' ? 'Evento confermato' : 'Evento annullato'); render(); }
+    try { await rpc('ev_evento_stato', { p_origine: b.dataset.or, p_id: b.dataset.id, p_stato: b.dataset.st }); await carica(); toast(b.dataset.st === 'Confermato' ? 'Evento confermato' : 'Evento annullato'); render(); }
     catch (e) { alert(e.message); b.disabled = false; }
   }));
   el.querySelectorAll('.riga[data-ev]').forEach(r => r.addEventListener('click', () => apriEvento(r.dataset.ev)));
@@ -475,12 +482,12 @@ function elencoFiltrato(base, { conEditore = false } = {}){
     const q = ST.cerca.trim().toLowerCase();
     let l = base().filter(e => {
       if (!conEditore && !ST.filtri.has(e.sezione)) return false;
-      if (conEditore && ST.editore && e.codice_editore !== ST.editore) return false;
+      if (conEditore && ST.editore && e.codice_editore !== ST.editore && e.visibilita !== 'tutti') return false;
       if (ST.stato && e.stato !== ST.stato) return false;
       const fine = e.df || e.d;
       if (ST.periodo === 'futuri' && fine < o) return false;
       if (ST.periodo === 'passati' && fine >= o) return false;
-      return !q || [e.titolo, e.autore, e.editore, dove(e), e.tipo, e.note].join(' ').toLowerCase().includes(q);
+      return !q || [e.titolo, e.autore, e.editore, visTesto(e), dove(e), e.tipo, e.note].join(' ').toLowerCase().includes(q);
     }).sort((a, b) => ST.periodo === 'passati' ? b.d - a.d : a.d - b.d);
     $('#l').innerHTML = l.length ? l.map(e => rigaEvento(e, { azioni: true })).join('') : '<div class="empty">Nessun evento con questi filtri.</div>';
     collegaRighe($('#l'));
@@ -495,13 +502,13 @@ function elencoFiltrato(base, { conEditore = false } = {}){
 }
 function pEditori(){
   $('#content').innerHTML = `<p class="lead">Ogni evento inserito qui finisce anche nella sezione Eventi della <b>BookUp Publisher Edition</b> dell'editore, e viceversa: è lo stesso archivio.</p>`;
-  elencoFiltrato(() => D.eventi.filter(e => e.sezione === 'Editori'), { conEditore: true });
+  elencoFiltrato(() => D.eventi.filter(e => e.origine === 'publisher' || e.visibilita !== 'pde' || e.sezione === 'Editori'), { conEditore: true });
 }
 function pTutti(){ $('#content').innerHTML = ''; elencoFiltrato(() => D.eventi); }
 function esportaCsv(l){
   const c = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const righe = [['Data', 'Fine', 'Ora', 'Sezione', 'Titolo', 'Tipo', 'Autore', 'Editore', 'Dove', 'Stato', 'Note'].join(';')]
-    .concat(l.map(e => [e.data, e.data_fine, e.ora, SEZ[e.sezione].nome, e.titolo, e.tipo, e.autore, e.editore, dove(e), e.stato, e.note].map(c).join(';')));
+  const righe = [['Data', 'Fine', 'Ora', 'Sezione', 'Titolo', 'Tipo', 'Autore', 'Visibilità', 'Dove', 'Stato', 'Note'].join(';')]
+    .concat(l.map(e => [e.data, e.data_fine, e.ora, SEZ[e.sezione].nome, e.titolo, e.tipo, e.autore, visTesto(e), dove(e), e.stato, e.note].map(c).join(';')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + righe.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = `bookup-events-${iso(new Date())}.csv`; a.click();
@@ -539,50 +546,70 @@ function pAnagrafica(tipo){
 /* ---------- modale evento ---------- */
 const opz = (arr, v, vuota) => (vuota !== undefined ? `<option value="">${vuota}</option>` : '') + arr.map(([val, txt]) => `<option value="${esc(val)}" ${String(v ?? '') === String(val) ? 'selected' : ''}>${esc(txt)}</option>`).join('');
 function apriEvento(id, pre = {}){
-  const e = id ? D.eventi.find(x => x.id === id) : { sezione: 'PDE', stato: 'Confermato', tipo: 'Presentazione', ...pre };
+  const e = id ? D.eventi.find(x => x.id === id) : { origine: 'pde', sezione: 'PDE', visibilita: 'pde', stato: 'Confermato', tipo: 'Presentazione', ...pre };
   if (!e) return;
+  const pub = e.origine === 'publisher';   // proposto dall'editore nella Publisher Edition: resta suo
+  const visVal = e.visibilita === 'editore' ? 'ed:' + (e.codice_editore || '') : (e.visibilita || 'pde');
+  const opzEd = D.editori.map(x => `<option value="ed:${esc(x.codice_editore)}" ${visVal === 'ed:' + x.codice_editore ? 'selected' : ''} title="${esc(x.marchi || '')}">${esc(x.nome)}</option>`).join('');
   const f = $('#f-dlg');
   f.innerHTML = `<div class="m-head"><h2>${id ? 'Modifica evento' : 'Nuovo evento'}</h2><button class="x" value="x" aria-label="Chiudi">×</button></div>
     <div class="m-body">
-      <label>Sezione<select name="sezione" ${id && e.sezione === 'Editori' ? 'disabled' : ''}>${opz(Object.entries(SEZ).map(([k, s]) => [k, k === 'PDE' ? 'PDE (interno)' : s.nome]), e.sezione)}</select></label>
+      ${pub ? '' : `<label>Sezione<select name="sezione">${opz(Object.entries(SEZ).map(([k, s]) => [k, k === 'PDE' ? 'PDE (interno)' : s.nome]), e.sezione)}</select></label>`}
       <label>Stato<select name="stato">${opz([['Proposto', 'Da approvare'], ['Confermato', 'Confermato'], ['Annullato', 'Annullato']], e.stato)}</select></label>
+      ${pub ? `<label>Editore<input type="text" value="${esc(e.editore || e.codice_editore)}" disabled></label>` : `<label class="w">Visibile a
+        <select name="vis" id="m-vis">
+          <option value="pde" ${visVal === 'pde' ? 'selected' : ''}>🔒 Solo PDE (evento interno)</option>
+          <option value="tutti" ${visVal === 'tutti' ? 'selected' : ''}>📣 Tutti gli editori (nella loro Publisher Edition)</option>
+          <optgroup label="Un editore (nella sua Publisher Edition)">${opzEd}</optgroup>
+        </select></label>
+        <div class="m-note" id="m-vis-info"></div>`}
       <label class="w">Titolo *<input type="text" name="titolo" required value="${esc(e.titolo)}"></label>
       <label>Data *<input type="date" name="data" required value="${esc(e.data)}"></label>
-      <label data-solo="Salone Bookclub PDE">Fino al (se dura più giorni)<input type="date" name="data_fine" value="${esc(e.data_fine)}"></label>
-      <label data-solo="Salone Bookclub PDE">Ora<input type="text" name="ora" placeholder="es. 18:30" value="${esc(e.ora)}"></label>
+      <label>Orario<input type="time" name="ora" step="300" value="${esc(e.ora ? String(e.ora).slice(0, 5) : '')}"></label>
+      ${pub ? '' : `<label>Fino al (se dura più giorni)<input type="date" name="data_fine" value="${esc(e.data_fine)}"></label>`}
       <label>Tipo<select name="tipo">${opz(TIPI.map(t => [t, t]), e.tipo)}${e.tipo && !TIPI.includes(e.tipo) ? `<option selected>${esc(e.tipo)}</option>` : ''}</select></label>
-      <label>Autore / ospite<input type="text" name="autore" value="${esc(e.autore)}"></label>
-      <label><span>Editore<span data-solo="Editori"> *</span></span><select name="codice_editore">${opz(D.editori.map(x => [x.codice_editore, x.nome]), e.codice_editore, '—')}</select></label>
-      <label data-solo="Salone">Salone<select name="salone_id">${opz(D.saloni.map(x => [x.id, x.nome]), e.salone_id, '—')}</select></label>
-      <label data-solo="Bookclub">Bookclub<select name="bookclub_id">${opz(D.bookclub.map(x => [x.id, x.nome]), e.bookclub_id, '—')}</select></label>
-      <label class="w"><span>Luogo / libreria<span data-solo="Editori"> *</span></span><input type="text" name="luogo" value="${esc(e.luogo)}" placeholder="es. Libreria Feltrinelli, sala incontri"></label>
+      <label${pub ? '' : ' class="w"'}>Autore / ospite<input type="text" name="autore" value="${esc(e.autore)}"></label>
+      ${pub ? '' : `<label data-solo="Salone">Salone<select name="salone_id">${opz(D.saloni.map(x => [x.id, x.nome]), e.salone_id, '—')}</select></label>
+      <label data-solo="Bookclub">Bookclub<select name="bookclub_id">${opz(D.bookclub.map(x => [x.id, x.nome]), e.bookclub_id, '—')}</select></label>`}
+      <label class="w">Luogo / libreria${pub ? ' *' : ''}<input type="text" name="luogo" ${pub ? 'required' : ''} value="${esc(e.luogo)}" placeholder="es. Libreria Feltrinelli, sala incontri"></label>
       <label>Città<input type="text" name="citta" value="${esc(e.citta)}"></label>
       <label>Provincia<input type="text" name="provincia" maxlength="2" value="${esc(e.provincia)}" placeholder="MI"></label>
-      <label class="ck w" data-solo="Editori"><input type="checkbox" name="da_individuare" ${e.da_individuare ? 'checked' : ''}> Libreria da individuare (a carico della rete promozionale)</label>
+      ${pub ? `<label class="ck w"><input type="checkbox" name="da_individuare" ${e.da_individuare ? 'checked' : ''}> Libreria da individuare (a carico della rete promozionale)</label>` : ''}
       <label class="w">Note<textarea name="note">${esc(e.note)}</textarea></label>
-      ${e.sezione === 'Editori' && id ? `<div class="m-note">Evento della <b>Publisher Edition</b>: proposto da ${esc(e.creato_da || 'editore')} il ${fmtB(pd(e.creato_il))}. Le modifiche sono visibili anche all'editore.</div>` : ''}
+      ${pub ? `<div class="m-note">Evento proposto dall'editore nella <b>Publisher Edition</b> (${esc(e.creato_da || 'editore')}, ${fmtB(pd(e.creato_il))}). Le modifiche le vede anche l'editore.</div>` : ''}
     </div>
     <div class="m-foot">${id ? '<button class="btn ko" type="button" id="m-del">Elimina</button>' : ''}<span class="m-err" id="m-err"></span>
       <div class="dx"><button class="btn" value="x">Annulla</button><button class="btn pri" type="button" id="m-ok">Salva</button></div></div>`;
-  const sezSel = f.querySelector('[name=sezione]');
-  const aggiorna = () => f.querySelectorAll('[data-solo]').forEach(el => { el.hidden = !el.dataset.solo.split(' ').includes(sezSel.value); });
-  sezSel.addEventListener('change', aggiorna); aggiorna();
-  // scegliendo salone o bookclub, città e provincia si compilano da sole
-  f.querySelector('[name=salone_id]').addEventListener('change', ev => { const s = salone(ev.target.value); if (s) { f.citta.value ||= s.citta || ''; f.provincia.value ||= s.provincia || ''; f.luogo.value ||= s.sede || ''; } });
-  f.querySelector('[name=bookclub_id]').addEventListener('change', ev => { const b = club(ev.target.value); if (b) { f.citta.value ||= b.citta || ''; f.provincia.value ||= b.provincia || ''; f.luogo.value ||= b.libreria || ''; } });
+  const sezSel = f.querySelector('[name=sezione]'), visSel = f.querySelector('#m-vis');
+  if (sezSel) {
+    const aggiorna = () => f.querySelectorAll('[data-solo]').forEach(el => { el.hidden = !el.dataset.solo.split(' ').includes(sezSel.value); });
+    sezSel.addEventListener('change', aggiorna); aggiorna();
+    const info = () => { const v = visSel.value; $('#m-vis-info').innerHTML = v === 'pde' ? 'Lo vedete solo voi di PDE (qui e nel calendario del PDE Hub).'
+      : v === 'tutti' ? 'Compare nella sezione Eventi della Publisher Edition di <b>tutti gli editori</b>, e nel calendario del PDE Hub.'
+      : `Compare nella sezione Eventi della Publisher Edition di <b>${esc(visSel.selectedOptions[0].textContent)}</b>, e nel calendario del PDE Hub.`; };
+    visSel.addEventListener('change', info); info();
+    // scegliendo salone o bookclub, luogo, città e provincia si compilano da soli
+    f.querySelector('[name=salone_id]').addEventListener('change', ev => { const s = salone(ev.target.value); if (s) { f.citta.value ||= s.citta || ''; f.provincia.value ||= s.provincia || ''; f.luogo.value ||= s.sede || ''; } });
+    f.querySelector('[name=bookclub_id]').addEventListener('change', ev => { const b = club(ev.target.value); if (b) { f.citta.value ||= b.citta || ''; f.provincia.value ||= b.provincia || ''; f.luogo.value ||= b.libreria || ''; } });
+  }
   $('#m-ok').addEventListener('click', async () => {
     if (!f.reportValidity()) return;
     const p = Object.fromEntries(new FormData(f));
-    p.sezione = sezSel.value; p.da_individuare = !!f.da_individuare.checked;
-    if (p.sezione !== 'Salone') p.salone_id = ''; if (p.sezione !== 'Bookclub') p.bookclub_id = '';
+    p.origine = pub ? 'publisher' : 'pde';
     if (id) p.id = id; if (e.codice_cliente) p.codice_cliente = e.codice_cliente;
+    if (pub) p.da_individuare = !!f.da_individuare.checked;
+    else {
+      const v = p.vis; delete p.vis;
+      p.visibilita = v.startsWith('ed:') ? 'editore' : v; p.codice_editore = v.startsWith('ed:') ? v.slice(3) : '';
+      if (p.sezione !== 'Salone') p.salone_id = ''; if (p.sezione !== 'Bookclub') p.bookclub_id = '';
+    }
     $('#m-ok').disabled = true;
     try { await rpc('ev_evento_salva', { p }); await carica(); $('#dlg').close(); toast('Evento salvato'); render(); }
     catch (err) { $('#m-err').textContent = err.message; $('#m-ok').disabled = false; }
   });
   if (id) $('#m-del').addEventListener('click', async () => {
-    if (!confirm(`Eliminare definitivamente "${e.titolo}"?${e.sezione === 'Editori' ? ' Sparirà anche dalla Publisher Edition dell\'editore.' : ''}`)) return;
-    try { await rpc('ev_evento_elimina', { p_sezione: e.sezione, p_id: id }); await carica(); $('#dlg').close(); toast('Evento eliminato'); render(); }
+    if (!confirm(`Eliminare definitivamente "${e.titolo}"?${pub || e.visibilita !== 'pde' ? ' Sparirà anche dalla Publisher Edition.' : ''}`)) return;
+    try { await rpc('ev_evento_elimina', { p_origine: e.origine, p_id: id }); await carica(); $('#dlg').close(); toast('Evento eliminato'); render(); }
     catch (err) { $('#m-err').textContent = err.message; }
   });
   $('#dlg').showModal();
@@ -631,6 +658,11 @@ function apriAnagrafica(tipo, id){
 /* ---------- accesso ---------- */
 function mostraLogin(msg = ''){ $('#app').hidden = true; $('#login').hidden = false; $('#login-err').textContent = msg; }
 async function entra(){
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user || !UTENTI_AMMESSI.includes(String(user.email || '').toLowerCase())) {
+    await sb.auth.signOut();
+    return mostraLogin('BookUp Events Edition per ora è riservata ad alcuni utenti PDE.');
+  }
   try { await carica(); }
   catch (e) {
     await sb.auth.signOut();

@@ -1114,7 +1114,7 @@ function evHtml(e){
       ${e.libro_titolo || e.libro_ean ? `<div class="m">📖 ${esc(titleCase(e.libro_titolo || ''))}${e.libro_ean ? ' · ' + esc(e.libro_ean) : ''}${e.quantita ? ` · <b>${num(+e.quantita)} copie proposte</b>` : ''}</div>` : e.quantita ? `<div class="m"><b>${num(+e.quantita)} copie proposte</b></div>` : ''}
       ${e.ospiti ? `<div class="m">Ospiti: ${esc(e.ospiti)}</div>` : ''}
       ${e.da_individuare ? '<div class="m"><span class="pill warn">Libreria da individuare a carico della rete promozionale</span></div>' : ''}</div>
-    <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="pill ${pass ? 'mut' : 'info'}">${esc(e.tipo)}</span>${e.proposto ? '<span class="pill warn">da confermare</span>' : ''}</span></div>`;
+    <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="pill ${pass ? 'mut' : 'info'}">${esc(e.tipo)}</span>${e.origine === 'pde' ? `<span class="pill ok" title="Evento inserito da PDE${e.visibilita === 'tutti' ? ' per tutti gli editori' : ''}">Evento PDE${e.visibilita === 'tutti' ? ' · per tutti' : ''}</span>` : ''}${e.proposto ? '<span class="pill warn">da confermare</span>' : ''}</span></div>`;
 }
 const pillGiro = st => st === 'chiuso' ? '<span class="pill mut">Chiuso</span>' : st === 'in corso' ? '<span class="pill ok">In corso</span>' : st === 'programmato' ? '<span class="pill info">Programmato</span>' : '<span class="pill mut">Senza date</span>';
 const pillPerc = p => `<span class="pill ${p >= 1 ? 'ok' : p >= .9 ? 'warn' : 'ko'}">${pct(p, 0)}</span>`;
@@ -2951,9 +2951,10 @@ S.eventi = {
         : k === 'Annullati' ? e.stato === 'Annullato' : e.stato === 'Proposto');
       if (k === 'Passati') L.reverse();
       $('#l-ev').innerHTML = L.map(e => {
-        const az = (ADMIN() ? (e.stato !== 'Confermato' ? `<button class="btn pri" data-es="${e.id}" data-st="Confermato">Conferma</button>` : '')
+        // eventi inseriti da PDE (BookUp Events Edition): qui solo in lettura, si gestiscono da Events Edition
+        const az = e.origine === 'pde' ? '' : (ADMIN() ? (e.stato !== 'Confermato' ? `<button class="btn pri" data-es="${e.id}" data-st="Confermato">Conferma</button>` : '')
             + (e.stato !== 'Annullato' ? ` <button class="btn" data-es="${e.id}" data-st="Annullato">Annulla</button>` : ` <button class="btn" data-es="${e.id}" data-st="Proposto">Riapri</button>`) : '')
-          + ((ADMIN() || mio(e)) ? ` <button class="btn" data-ed="${e.id}">Elimina</button>` : '');
+          + (e.origine !== 'pde' && (ADMIN() || mio(e)) ? ` <button class="btn" data-ed="${e.id}">Elimina</button>` : '');
         return evHtml(e).replace(/<\/div>$/, '') + (e.note || az ? `<div class="ev-piede">${e.note ? `<span class="small muted">${esc(e.note)}</span>` : '<span></span>'}<span>${az}</span></div>` : '') + '</div>';
       }).join('') || `<div class="empty">Nessun evento${k !== 'Tutti' ? ' in questa vista' : ''}. ${E.length ? '' : 'Usa il modulo a destra per proporre il primo.'}</div>`;
       document.querySelectorAll('[data-es]').forEach(b => b.addEventListener('click', () => salvaCon(b, async () => {
