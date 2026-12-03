@@ -161,7 +161,7 @@ html:not([data-theme="light"]) .theme-opt[data-set="dark"], html[data-theme="lig
     <section class="gestione hidden">
       <h2>La settimana</h2>
       <div class="settimana" id="settimana"></div>
-      <div class="nota">In grigio chi non ha ancora attivato il proprio flusso.</div>
+      <div class="nota">In grigio chi ha il flusso spento.</div>
     </section>
 
     <section class="gestione hidden">
@@ -194,10 +194,10 @@ const sb = supabase.createClient('https://tdflwenlylhctxssatax.supabase.co', 'ey
 const HUB = 'https://albertospde.github.io/pde-hub/';
 // Riepilogo: aggiornato a mano quando cambiano giorni o stato dei flussi.
 const PERSONE = [
-  { nome: 'Alberto', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/ba382b0f-24ef-414a-aa22-81c20b918131/details', giorni: [1, 2], attivo: true, nota: 'Lunedì e martedì · attivo' },
-  { nome: 'Valeria', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/a42c6a53-2075-4aaf-a2ae-50776f5f24d2/details', giorni: [2, 3], attivo: true, nota: 'Martedì e mercoledì · attivo dal 16/11' },
-  { nome: 'Federica', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/48b02580-0373-4e62-aa22-1a13a8d6cda9/details', giorni: [4, 5], attivo: true, nota: 'Giovedì e venerdì · attivo' },
-  { nome: 'Elisa', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/fb46d95f-5a8a-4199-9728-b997e0f26402/details', giorni: [3, 4], attivo: true, nota: 'Mercoledì e giovedì · attivo' },
+  { nome: 'Alberto', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/ba382b0f-24ef-414a-aa22-81c20b918131/details', giorni: [1, 2], attivo: false, nota: 'Lunedì e martedì · spento dal 03/12' },
+  { nome: 'Valeria', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/a42c6a53-2075-4aaf-a2ae-50776f5f24d2/details', giorni: [2, 3], attivo: false, nota: 'Martedì e mercoledì · spento dal 03/12' },
+  { nome: 'Federica', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/48b02580-0373-4e62-aa22-1a13a8d6cda9/details', giorni: [4, 5], attivo: false, nota: 'Giovedì e venerdì · spento dal 03/12' },
+  { nome: 'Elisa', flusso: 'https://make.powerautomate.com/environments/Default-226606f1-93e8-43d2-9f36-ca7ade542ad3/flows/shared/fb46d95f-5a8a-4199-9728-b997e0f26402/details', giorni: [3, 4], attivo: false, nota: 'Mercoledì e giovedì · spento dal 03/12' },
 ];
 const GIORNI = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven'];
 const $ = id => document.getElementById(id);
@@ -215,7 +215,7 @@ function disegna() {
   $('stanotte').replaceChildren(
     `Notte di ${fmt(avvio)}, 00:30 → prenota per `, el('b', { textContent: fmt(per) }), ': ',
     attivi.length ? attivi.join(' e ') : 'nessuno',
-    inattesa.length ? ` (${inattesa.join(' e ')} non ancora attiv${inattesa.length > 1 ? 'e' : 'a'})` : '');
+    inattesa.length ? ` (${inattesa.join(' e ')}: flusso spento)` : '');
 
   $('settimana').replaceChildren(...GIORNI.map((g, i) => {
     const qui = PERSONE.filter(p => p.giorni.includes(i + 1));
@@ -228,7 +228,7 @@ function disegna() {
     el('div', {}, el('div', { textContent: p.nome, style: 'font-weight:600' }), el('div', { className: 'sub', textContent: p.nota })),
     el('div', { className: 'azioni-persona' },
       p.attivo && p.flusso ? el('a', { className: 'prenota-ora', href: p.flusso, target: '_blank', rel: 'noopener', textContent: 'Prenota ora ↗' }) : '',
-      el('span', { className: 'stato ' + (p.attivo ? 'ok' : 'attesa'), textContent: p.attivo ? 'Attivo' : 'Da attivare' })))));
+      el('span', { className: 'stato ' + (p.attivo ? 'ok' : 'attesa'), textContent: p.attivo ? 'Attivo' : 'Spento' })))));
 }
 
 const COLORI = { Alberto: '#00b4e8', Valeria: '#e8c468', Federica: '#6ccf8e', Elisa: '#c58af9' };
