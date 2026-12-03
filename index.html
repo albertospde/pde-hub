@@ -2503,13 +2503,13 @@ function hubSimula(gruppo){
   document.getElementById('sim-nome').textContent = HUB_SIM[gruppo].nome;
   document.getElementById('sim-gruppo').value = gruppo;
   hubApplicaVista({ email: '', role: HUB_SIM[gruppo].role, gestore: false });
-  // le schede delle app che il gruppo non vede si chiudono; le altre si ricaricano in simulazione
+  // le schede aperte restano e si ricaricano in simulazione: così si vede anche il popup "Non sei abilitato"
+  // delle app che quel gruppo non può usare (Gestione utenti, che non è un'app, si chiude)
   Object.keys(openTabs).forEach(u => {
-    const card = [...document.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === u);
-    if (!card || getComputedStyle(card).display === 'none') closeTab({ stopPropagation(){} }, u);
+    if (u === USERS_TAB_KEY || !openTabs[u].iframeEl || openTabs[u].iframeEl.tagName !== 'IFRAME') closeTab({ stopPropagation(){} }, u);
     else openTabs[u].iframeEl.src = urlAggiornato(u);
   });
-  goHome();
+  if (!activeTabUrl || !openTabs[activeTabUrl]) goHome();
   if (hc.avviato) hcDisegna();
   return true;
 }
@@ -2520,12 +2520,12 @@ function hubSimulaEsci(){
   document.body.classList.remove('in-simulazione');
   document.getElementById('sim-gruppo').value = '';
   hubApplicaVista(hubUtenteVero);
-  Object.keys(openTabs).forEach(u => { if (openTabs[u].iframeEl) openTabs[u].iframeEl.src = urlAggiornato(u); });
+  Object.keys(openTabs).forEach(u => { const f = openTabs[u].iframeEl; if (f && f.tagName === 'IFRAME') f.src = urlAggiornato(u); });
   if (hc.avviato) hcDisegna();
 }
 // tendina "Vedi come" nella barra in alto
 function hubSimulaDaTendina(g){
-  if (!g) { hubSimulaEsci(); goHome(); return; }
+  if (!g) { hubSimulaEsci(); return; }
   if (hubSimulazione === g) return;
   if (hubSimulazione) hubSimulaEsci();
   if (!hubSimula(g)) document.getElementById('sim-gruppo').value = hubSimulazione || '';
