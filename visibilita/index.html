@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chi vede cosa · PDE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/pde-app-logo.css">
+<script>try{if(localStorage.getItem('pde-hub-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
+<style>
+/* Chi vede cosa: per ogni gruppo di utenti (gestori, team, agenti, editori, librai) cosa vede nel PDE Hub e
+   nelle app condivise o filtrate. Pagina descrittiva, scritta a mano come PDE Life: va aggiornata quando cambiano
+   card, ruoli, data-solo-per o sezioni riservate. Visibile solo a Alberto, Elisa ed Emidio. */
+:root{
+  --bg:#0b1220; --card:#121c30; --card-2:#17233b; --line:#22314f; --fg:#e8eef9; --fg-2:#a3b3cc; --fg-3:#6c7d99;
+  --acc:#1f6fe5; --acc-2:#00b4e8;
+  --si:#2fd18b; --filtro:#f5b942; --opz:#9b8cff; --no:#5d6b85;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f2f5fa; --card:#ffffff; --card-2:#f4f7fc; --line:#dbe3ef; --fg:#0f1c4d; --fg-2:#45587e; --fg-3:#7a89a3;
+  --si:#0f9e63; --filtro:#c98500; --opz:#6b52d9; --no:#9aa6ba;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Montserrat,"Segoe UI",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px 40px}
+
+/* barra in alto: titolo + tendina "Visualizza come" */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px 18px;padding:10px 16px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}
+.top h1 small{font-weight:500;color:var(--fg-3);font-size:12px;margin-left:6px}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.ctrl label{font-size:12px;color:var(--fg-2);font-weight:600}
+select{font:600 14px Montserrat,sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 34px 8px 12px;
+  appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--fg-2) 50%),linear-gradient(135deg,var(--fg-2) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer;min-width:230px}
+select option:disabled{color:var(--fg-3)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 12.5px Montserrat,sans-serif;border:0;background:var(--card);color:var(--fg-2);padding:8px 12px;cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,var(--acc),var(--acc-2));color:#fff}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg-2);cursor:pointer}
+
+/* gruppi in rapida: pillole sotto la barra */
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pill{font:600 13px Montserrat,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:7px 14px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.pill small{font-weight:500;color:var(--fg-3)}
+.pill.on{background:linear-gradient(135deg,var(--acc),var(--acc-2));border-color:transparent;color:#fff}
+.pill.on small{color:rgba(255,255,255,.8)}
+.pill.grigio{opacity:.55;border-style:dashed}
+.pill.grigio.on{opacity:1;background:#6c7a92;border-style:solid}
+
+/* scheda del gruppo scelto */
+.gruppo{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:16px;display:grid;grid-template-columns:1fr auto;gap:6px 18px}
+.gruppo h2{margin:0;font-size:20px}
+.gruppo .chi{color:var(--fg-2);font-size:13px}
+.gruppo p{margin:6px 0 0;color:var(--fg-2);grid-column:1/-1;max-width:900px}
+.stato{align-self:start;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.stato.attivo{background:rgba(47,209,139,.15);color:var(--si)}
+.stato.grigio{background:rgba(120,135,160,.18);color:var(--fg-2)}
+.banner{grid-column:1/-1;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--card-2);border:1px dashed var(--fg-3);color:var(--fg-2);font-size:13px}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;font-size:12.5px;color:var(--fg-2)}
+.legenda span{display:inline-flex;align-items:center;gap:6px}
+
+/* simbolo di visibilità */
+.v{flex-shrink:0;width:20px;height:20px;border-radius:6px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;line-height:1}
+.v.si{background:rgba(47,209,139,.16);color:var(--si)}
+.v.filtro{background:rgba(245,185,66,.17);color:var(--filtro)}
+.v.opz{background:rgba(155,140,255,.18);color:var(--opz)}
+.v.no{background:rgba(120,135,160,.14);color:var(--no)}
+
+/* app: griglia di riquadri */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}
+.app{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.app-h{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.app-h b{font-size:15px}
+.app-h .sub{color:var(--fg-3);font-size:12px}
+.app-h .conta{margin-left:auto;font-size:12px;font-weight:700;color:var(--fg-2);white-space:nowrap}
+.app.non-usa{opacity:.5}
+.app.non-usa .app-h .conta{color:var(--fg-3)}
+.sez{list-style:none;margin:0;padding:6px 0}
+.sez .g{padding:8px 16px 3px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3)}
+.sez .r{display:flex;gap:10px;padding:5px 16px;align-items:flex-start}
+.sez .r .t{min-width:0}
+.sez .r .n{font-size:13.5px}
+.sez .r .nota{display:block;font-size:12px;color:var(--fg-2)}
+.sez .r.no .n{color:var(--fg-3);text-decoration:line-through;text-decoration-color:rgba(120,135,160,.5)}
+body.nascondi-no .sez .r.no{display:none}
+body.nascondi-no .app.non-usa{display:none}
+.vuoto-g{color:var(--fg-3);font-size:12.5px;padding:8px 16px 12px}
+
+/* gruppo non ancora attivo: tutto in grigio */
+body.inattivo .grid .app{filter:grayscale(1)}
+body.inattivo .grid .app:not(.non-usa){opacity:.85}
+
+/* confronto: tabella sezioni × gruppi */
+.tab-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:top}
+th{position:sticky;top:0;background:var(--card-2);font-size:12px;color:var(--fg-2)}
+th.cg,td.cg{text-align:center;width:110px}
+th.cg.grigio{color:var(--fg-3);font-style:italic}
+td.cg.grigio{opacity:.55}
+tr.app-row td{background:var(--card-2);font-weight:700;font-size:13.5px}
+td .nota{display:block;font-size:11.5px;color:var(--fg-3)}
+
+.riservato{max-width:520px;margin:80px auto;text-align:center;color:var(--fg-2)}
+.piede{margin-top:22px;color:var(--fg-3);font-size:12px}
+@media (max-width:640px){
+  .ctrl{margin-left:0;width:100%}
+  select{min-width:0;flex:1}
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="pagina" hidden>
+  <div class="top">
+    <h1>Chi vede cosa <small>PDE Hub e app condivise</small></h1>
+    <div class="ctrl">
+      <label for="sel-gruppo">Visualizza come</label>
+      <select id="sel-gruppo"></select>
+      <div class="seg" role="group" aria-label="Vista">
+        <button type="button" data-vista="gruppo" class="on">Per gruppo</button>
+        <button type="button" data-vista="confronto">Confronta tutti</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="mostra-no" checked> Mostra anche quello che non vede</label>
+    </div>
+  </div>
+  <div class="pills" id="pills"></div>
+  <div id="vista"></div>
+  <p class="piede">Aggiornata a mano il 3 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
+</div>
+<div class="riservato" id="riservato" hidden>
+  <h2>Pagina riservata</h2>
+  <p>Questa vista è disponibile solo per Alberto Simola, Elisa Ferrario ed Emidio Portelli. Apri il PDE Hub ed entra con il tuo account.</p>
+</div>
+
+<script>
+const AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
+
+// ── Gruppi di utenti. attivo:false = gruppo che ancora non esiste (nessun account), ma il lavoro per lui è già fatto ──
+const GRUPPI = [
+  { id: 'gest', nome: 'Gestori PDE', breve: '3 account', attivo: true,
+    chi: 'Alberto Simola, Elisa Ferrario, Emidio Portelli · ruolo admin + Gestione utenti',
+    desc: 'Vedono tutto: anche le app e le funzioni in prova riservate a loro (PDE Analisi, Publisher ed Events Edition, PDE Life, eventi nel calendario), la Gestione utenti e questa pagina.' },
+  { id: 'team', nome: 'Team PDE', breve: '20 account', attivo: true,
+    chi: 'Amministratori e responsabili PDE · ruolo admin',
+    desc: 'Vedono il calendario della home, le attività sul giorno e tutte le app interne, tranne quelle ancora in prova riservate ai gestori. In BookUp vedono tutte le sezioni.' },
+  { id: 'agenti', nome: 'Agenti', breve: '18 account', attivo: true,
+    chi: 'Agenti di vendita · ruolo agente',
+    desc: 'Primo accesso da soli (senza email). Nel Hub vedono solo BookUp e le piattaforme esterne. In BookUp vedono i dati delle loro terne (editori e clienti) e alcune sezioni in più solo se abilitate una per una da Gestione utenti → Sezioni BookUp.' },
+  { id: 'editori', nome: 'Editori', breve: 'non ancora attivo', attivo: false,
+    chi: 'Editori clienti PDE · ognuno con il proprio account',
+    desc: 'Useranno BookUp Publisher Edition, già pronta: ognuno vedrà solo i propri dati. Oggi la aprono solo i gestori; nessun account editore è stato ancora creato.' },
+  { id: 'librai', nome: 'Librai', breve: 'non ancora attivo', attivo: false,
+    chi: 'Librerie clienti · richiesta di accesso dal portale',
+    desc: 'Useranno PDE Libra, già pronto lato libreria: giri, campagne, proposte, carrello, storico ordini e chat con PDE. Il team lo usa già dal Hub come amministrazione.' },
+];
+const G = Object.fromEntries(GRUPPI.map(g => [g.id, g]));
+
+// ── Visibilità: si = vede, filtro = vede solo una parte (vedi nota), opz = solo se abilitato, no / assente = non vede ──
+const INT = { gest: 'si', team: 'si' };              // tutto il personale interno
+const TUTTI_HUB = { gest: 'si', team: 'si', agenti: 'si' };
+const SOLO_GEST = { gest: 'si' };
+const OPZ_AG = 'Solo se abilitata per quell\'agente da Gestione utenti → Sezioni BookUp';
+
+const APPS = [
+  { id: 'hub', nome: 'PDE Hub', sub: 'la home di tutti', sez: [
+    { g: 'Home' },
+    { n: 'Benvenuto, logo e frase del giorno', v: TUTTI_HUB },
+    { n: 'Calendario PDE (lanci, giri, note di credito, festività)', v: INT },
+    { n: 'Attività sul giorno, popup "Attività di oggi"', v: INT },
+    { n: 'Eventi editori ed Eventi PDE nel calendario', v: SOLO_GEST },
+    { n: 'Organizzazione del team', v: INT },
+    { n: 'PDE Agent AI', v: { gest: 'filtro' }, nota: { gest: 'Per ora solo Alberto' } },
+    { g: 'Giri e prenotazioni' },
+    { n: 'Giro Manager', v: INT },
+    { n: 'BookUp', v: TUTTI_HUB, nota: { agenti: 'Con le sezioni e i filtri descritti sotto' } },
+    { n: 'PDE Libra (amministrazione)', v: INT },
+    { n: 'PDE Festival', v: { gest: 'filtro' }, nota: { gest: 'Per ora solo Alberto' } },
+    { g: 'Back office vendite' },
+    { n: 'Condizioni Commerciali', v: INT },
+    { n: 'Note di Credito', v: INT },
+    { n: 'Converti Upload', v: INT },
+    { g: 'Dati e mercato' },
+    { n: 'PDE Analisi', v: SOLO_GEST },
+    { n: 'Quote di Mercato (QDM)', v: INT },
+    { n: 'GfK Book Insights (esterno)', v: INT },
+    { g: 'Editori ed eventi' },
+    { n: 'BookUp Publisher Edition', v: SOLO_GEST },
+    { n: 'BookUp Events Edition', v: SOLO_GEST },
+    { n: 'PDE Newsweek', v: INT },
+    { n: 'Indie Libri', v: INT },
+    { g: 'Piattaforme esterne' },
+    { n: 'PDE RPN (Feltrinelli, esterno)', v: TUTTI_HUB },
+    { n: 'Template upload RPN', v: TUTTI_HUB },
+    { n: 'Portale Messaggerie (esterno)', v: TUTTI_HUB },
+    { n: 'Template upload Messaggerie', v: TUTTI_HUB },
+    { g: 'Team e utilità' },
+    { n: 'PDE Planning', v: INT },
+    { n: 'PDE Parking', v: INT },
+    { n: 'Portale Zucchetti (esterno)', v: INT },
+    { n: 'Ricerca Copertine', v: INT },
+    { n: 'Snellino', v: INT },
+    { g: 'Amministrazione' },
+    { n: 'Gestione utenti e password', v: SOLO_GEST },
+    { n: 'PDE Life', v: SOLO_GEST },
+    { n: 'Chi vede cosa (questa pagina)', v: SOLO_GEST },
+    { g: 'Menu utente' },
+    { n: 'Tema chiaro/scuro, Cambia password, social, Esci', v: TUTTI_HUB },
+  ]},
+
+  { id: 'bookup', nome: 'BookUp', sub: 'prenotazioni RPN librerie', sez: [
+    { n: 'Home', v: TUTTI_HUB },
+    { n: 'Giri Vendita ed Extra Giri, Materiali PDF', v: { gest: 'si', team: 'si', agenti: 'filtro' },
+      nota: { agenti: 'Solo gli editori delle loro terne; in Materiali PDF niente caricamento, cestino e Schede EAN' } },
+    { n: 'Inserisci e verifica novità', v: { gest: 'si', team: 'si', agenti: 'opz' },
+      nota: { agenti: OPZ_AG + '. Anche abilitata, senza le schede Conversione e Duplica' } },
+    { n: 'Trasmissione lancio novità', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
+    { n: 'Iscrizione titoli a lancio', v: INT },
+    { n: 'Inserisci rifornimenti', v: { gest: 'si', team: 'si', agenti: 'opz' },
+      nota: { agenti: OPZ_AG + '. Ordinano con la loro utenza Messaggerie, solo per i loro clienti, senza upload massivo' } },
+    { n: 'Consultazione ordini', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
+    { n: 'Cancella prenotazioni', v: INT },
+    { n: 'Autorizza rese', v: INT },
+    { n: 'Analisi inevasi', v: INT },
+    { n: 'Consultazione titoli', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo i titoli dei loro editori' } },
+    { n: 'Anagrafiche titoli', v: INT },
+    { n: 'Verifica carichi', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
+    { n: 'Condizioni librai', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo per i loro clienti ed editori' } },
+    { n: 'Ordini urgenti e sospesi', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo i loro ordini e i loro sospesi' } },
+    { n: 'Anagrafiche clienti', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo i loro clienti' } },
+    { n: 'Cambio utenza RPN (doppio account)', v: { agenti: 'filtro' }, nota: { agenti: 'Solo gli agenti con due utenze RPN' } },
+  ]},
+
+  { id: 'publisher', nome: 'BookUp Publisher Edition', sub: 'portale editori', sez: [
+    { g: 'Panoramica e analisi' },
+    { n: 'Panoramica', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Analisi dati', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Settori e sell-out (sell-in, GfK, mercato)', v: { gest: 'si', editori: 'filtro' } },
+    { g: 'Vendite' },
+    { n: 'Giri vendita', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Fine giro', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Agenti e zone', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Sconto per cliente', v: SOLO_GEST, nota: { gest: 'Solo PDE' } },
+    { g: 'Economico' },
+    { n: 'Investimenti', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Investimenti confermati', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Fatturazione PDE', v: SOLO_GEST, nota: { gest: 'Solo PDE' } },
+    { g: 'Catalogo e magazzino' },
+    { n: 'Anagrafiche titoli', v: SOLO_GEST, nota: { gest: 'Solo PDE' } },
+    { n: 'Stock MeLi', v: { gest: 'si', editori: 'filtro' } },
+    { n: 'Alert approvvigionamento', v: { gest: 'si', editori: 'filtro' } },
+    { g: 'Attività' },
+    { n: 'Eventi', v: { gest: 'si', editori: 'filtro' }, nota: { editori: 'Propongono i loro eventi e vedono quelli PDE confermati per loro o per tutti' } },
+    { n: 'Materiali giri', v: { gest: 'si', editori: 'filtro' } },
+  ], notaGruppo: { editori: 'Ogni editore vede solo i propri dati' } },
+
+  { id: 'events', nome: 'BookUp Events Edition', sub: 'regia eventi', sez: [
+    { n: 'Calendario eventi di editori, saloni e bookclub', v: SOLO_GEST },
+    { n: 'Proposte degli editori da confermare, modificare o annullare', v: SOLO_GEST },
+    { n: 'Eventi PDE con "Visibile a" (solo PDE, tutti gli editori, un editore)', v: SOLO_GEST },
+  ]},
+
+  { id: 'libra', nome: 'PDE Libra', sub: 'portale librerie', sez: [
+    { g: 'Lato PDE (amministrazione)' },
+    { n: 'Richieste di accesso delle librerie', v: INT },
+    { n: 'Sezioni e titoli', v: INT },
+    { n: 'Ordini, verifica e carico su RPN', v: INT },
+    { n: 'Chat con le librerie', v: INT },
+    { g: 'Lato libreria' },
+    { n: 'Home', v: { librai: 'si' } },
+    { n: 'Giri vendita', v: { librai: 'si' } },
+    { n: 'Campagne', v: { librai: 'si' } },
+    { n: 'Proposte', v: { librai: 'si' } },
+    { n: 'Carrello e invio ordine', v: { librai: 'filtro' }, nota: { librai: 'Per la propria libreria' } },
+    { n: 'Storico ordini', v: { librai: 'filtro' }, nota: { librai: 'Solo i propri ordini' } },
+    { n: 'Profilo', v: { librai: 'filtro' }, nota: { librai: 'Solo i propri dati' } },
+    { n: 'Chat con PDE', v: { librai: 'filtro' }, nota: { librai: 'Solo la propria conversazione' } },
+  ]},
+];
+
+const SIMBOLO = { si: '✓', filtro: '◐', opz: '+', no: '–' };
+const DICITURA = { si: 'Vede', filtro: 'Vede in parte', opz: 'Su abilitazione', no: 'Non vede' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const valore = (s, g) => (s.v && s.v[g]) || 'no';
+const simbolo = v => `<span class="v ${v}" title="${DICITURA[v]}" aria-label="${DICITURA[v]}">${SIMBOLO[v]}</span>`;
+
+const stato = { gruppo: 'agenti', vista: 'gruppo' };
+try { const s = JSON.parse(sessionStorage.getItem('chi-vede-cosa') || 'null'); if (s && G[s.gruppo]) Object.assign(stato, s); } catch (e) {}
+const salva = () => { try { sessionStorage.setItem('chi-vede-cosa', JSON.stringify(stato)); } catch (e) {} };
+
+function disegnaControlli(){
+  const sel = document.getElementById('sel-gruppo');
+  sel.innerHTML = GRUPPI.map(g => `<option value="${g.id}"${g.id === stato.gruppo ? ' selected' : ''}>${esc(g.nome)}${g.attivo ? '' : ' — non ancora attivo'}</option>`).join('');
+  document.getElementById('pills').innerHTML = GRUPPI.map(g =>
+    `<button type="button" class="pill${g.attivo ? '' : ' grigio'}${g.id === stato.gruppo && stato.vista === 'gruppo' ? ' on' : ''}" data-g="${g.id}">${esc(g.nome)} <small>${esc(g.breve)}</small></button>`).join('');
+  document.querySelectorAll('.seg [data-vista]').forEach(b => b.classList.toggle('on', b.dataset.vista === stato.vista));
+  sel.disabled = stato.vista !== 'gruppo';
+}
+
+function vistaGruppo(){
+  const g = G[stato.gruppo];
+  document.body.classList.toggle('inattivo', !g.attivo);
+  const legenda = `<div class="legenda">${['si', 'filtro', 'opz', 'no'].map(v => `<span>${simbolo(v)} ${DICITURA[v]}</span>`).join('')}</div>`;
+  const testa = `<section class="gruppo">
+    <div><h2>${esc(g.nome)}</h2><div class="chi">${esc(g.chi)}</div></div>
+    <span class="stato ${g.attivo ? 'attivo' : 'grigio'}">${g.attivo ? '● ' + esc(g.breve) : 'Non ancora attivo'}</span>
+    <p>${esc(g.desc)}</p>
+    ${g.attivo ? '' : '<div class="banner"><b>Gruppo non ancora attivo.</b> Il lavoro è già fatto: qui sotto, in grigio, quello che vedranno quando apriremo gli account.</div>'}
+  </section>`;
+  // prima le app che usa, poi (sbiadite) quelle che non usa
+  const schede = APPS.map(a => {
+    const voci = a.sez.filter(s => !s.g);
+    const vede = voci.filter(s => valore(s, g.id) !== 'no').length;
+    let righe = '', gruppoAperto = null;
+    a.sez.forEach(s => {
+      if (s.g) { gruppoAperto = `<li class="g">${esc(s.g)}</li>`; return; }
+      const v = valore(s, g.id), nota = s.nota && s.nota[g.id];
+      if (gruppoAperto) { righe += gruppoAperto.replace('class="g"', `class="g${v === 'no' ? ' gno' : ''}"`); gruppoAperto = null; }
+      righe += `<li class="r ${v}">${simbolo(v)}<span class="t"><span class="n">${esc(s.n)}</span>${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</span></li>`;
+    });
+    const nonUsa = vede === 0;
+    const notaG = a.notaGruppo && a.notaGruppo[g.id];
+    return { nonUsa, html: `<article class="app${nonUsa ? ' non-usa' : ''}">
+      <div class="app-h"><div><b>${esc(a.nome)}</b><div class="sub">${esc(a.sub)}</div></div>
+        <span class="conta">${nonUsa ? 'Non la usa' : `${vede} di ${voci.length}`}</span></div>
+      ${notaG && !nonUsa ? `<div class="vuoto-g">${esc(notaG)}</div>` : ''}
+      <ul class="sez">${righe}</ul></article>` };
+  });
+  const ordinate = [...schede.filter(s => !s.nonUsa), ...schede.filter(s => s.nonUsa)];
+  return testa + legenda + `<div class="grid">${ordinate.map(s => s.html).join('')}</div>`;
+}
+
+function vistaConfronto(){
+  document.body.classList.remove('inattivo');
+  const th = GRUPPI.map(g => `<th class="cg${g.attivo ? '' : ' grigio'}">${esc(g.nome)}${g.attivo ? '' : '<br><small>non ancora attivo</small>'}</th>`).join('');
+  let righe = '';
+  APPS.forEach(a => {
+    righe += `<tr class="app-row"><td colspan="${GRUPPI.length + 1}">${esc(a.nome)} <small style="font-weight:500;color:var(--fg-3)">· ${esc(a.sub)}</small></td></tr>`;
+    let gr = '';
+    a.sez.forEach(s => {
+      if (s.g) { gr = s.g; return; }
+      righe += `<tr class="${GRUPPI.every(g => valore(s, g.id) === 'no') ? 'tutti-no' : ''}"><td>${gr ? `<small style="color:var(--fg-3)">${esc(gr)} · </small>` : ''}${esc(s.n)}</td>${GRUPPI.map(g => {
+        const v = valore(s, g.id), nota = s.nota && s.nota[g.id];
+        return `<td class="cg${g.attivo ? '' : ' grigio'}">${simbolo(v)}${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</td>`;
+      }).join('')}</tr>`;
+    });
+  });
+  const legenda = `<div class="legenda">${['si', 'filtro', 'opz', 'no'].map(v => `<span>${simbolo(v)} ${DICITURA[v]}</span>`).join('')}<span>Colonne in grigio: gruppi non ancora attivi</span></div>`;
+  return legenda + `<div class="tab-wrap"><table><thead><tr><th>Sezione</th>${th}</tr></thead><tbody>${righe}</tbody></table></div>`;
+}
+
+function disegna(){
+  disegnaControlli();
+  document.getElementById('vista').innerHTML = stato.vista === 'gruppo' ? vistaGruppo() : vistaConfronto();
+  salva();
+}
+
+function avvia(){
+  document.getElementById('sel-gruppo').addEventListener('change', e => { stato.gruppo = e.target.value; disegna(); });
+  document.getElementById('pills').addEventListener('click', e => {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    stato.gruppo = b.dataset.g; stato.vista = 'gruppo'; disegna();
+  });
+  document.querySelectorAll('.seg [data-vista]').forEach(b => b.addEventListener('click', () => { stato.vista = b.dataset.vista; disegna(); }));
+  const mostra = document.getElementById('mostra-no');
+  mostra.addEventListener('change', () => document.body.classList.toggle('nascondi-no', !mostra.checked));
+  disegna();
+}
+
+// Accesso: stessa sessione del PDE Hub (stesso dominio), solo per i tre utenti ammessi
+function emailCollegata(){
+  try { return String((JSON.parse(localStorage.getItem('sb-tdflwenlylhctxssatax-auth-token') || 'null') || {}).user?.email || '').toLowerCase(); }
+  catch (e) { return ''; }
+}
+if (AMMESSI.includes(emailCollegata())) { document.getElementById('pagina').hidden = false; avvia(); }
+else document.getElementById('riservato').hidden = false;
+
+// Tema: segue il PDE Hub
+window.addEventListener('storage', e => {
+  if (e.key !== 'pde-hub-theme') return;
+  if (e.newValue === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+});
+</script>
+</body>
+</html>

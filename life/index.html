@@ -392,6 +392,8 @@ const N = [
 
   {id:"utenti", col:2, g:"Amministrazione", label:"Gestione utenti", sub:"pannello admin del Hub", who:["gest"],
    desc:"Elenco utenti, password, ruolo, creazione account, flag gestore, primo accesso, sezioni BookUp visibili. Il ruolo vive in app_metadata.role e il trigger trg_sync_ruolo_utente lo copia in user_metadata.", fn:["hub-utenti"]},
+  {id:"chivede", col:2, g:"Amministrazione", label:"Chi vede cosa", sub:"visibilità per gruppo", who:["gest"], url:"https://albertospde.github.io/pde-hub/visibilita/",
+   desc:"Pulsante in alto nel Hub (solo Alberto, Elisa, Emidio). Tendina \"Visualizza come\": gestori, team, agenti, editori e librai (questi due in grigio, non ancora attivi) e cosa vede ognuno nel Hub, in BookUp, Publisher, Events e Libra; vista \"Confronta tutti\" a tabella. Scritta a mano come PDE Life: va aggiornata quando cambiano card, ruoli o sezioni riservate."},
 
   {id:"ticketup", col:2, g:"In arrivo", label:"TicketUp", sub:"ticket tra uffici", st:"arriva", who:ALL_INT, url:"https://albertospde.github.io/pde-hub/ticketup/",
    desc:"Ticket tra uffici: da gestire, per ufficio, comunicazioni, rubrica uffici. Notifiche via mail. Nella cartella del Hub, ancora senza card in home.",
@@ -486,7 +488,7 @@ const E = [
   ["u_editori","publisher","accesso","accesso diretto"],["u_librerie","libra","accesso","accesso diretto"],
   ["hub","sb_auth","auth","sessione condivisa"],["hub","f_hubut","auth","primo accesso"],
 
-  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","converti","copertine","libra","snellino","events","indie","newsweek","planning","parking","utenti"]
+  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","converti","copertine","libra","snellino","events","indie","newsweek","planning","parking","utenti","chivede"]
     .map(a=>["hub",a,"accesso","scheda interna"]),
   ["hub","ticketup","accesso","in arrivo",{dashed:true}],["hub","settimana","accesso","in arrivo",{dashed:true}],
   ["hub","x_rpn","link","link esterno"],["hub","x_meli","link","link esterno"],["hub","x_gfk","link","link esterno"],["hub","x_zuc","link","link esterno"],

@@ -1020,6 +1020,12 @@ html[data-theme="light"] .role-agente { background: rgba(168,120,26,.10); border
 .topbar .app-tab.active .app-tab-reload:hover { color: #fff; background: rgba(255,255,255,.22); }
 .topbar-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .topbar-time { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* "Chi vede cosa": pulsante in alto, solo per i gestori in data-solo-per */
+.topbar-cvc { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 600; text-decoration: none; color: var(--text); border: 1px solid var(--border); background: rgba(31,111,229,.10); }
+.topbar-cvc:hover { border-color: #1f6fe5; background: rgba(31,111,229,.18); }
+.topbar-cvc svg { width: 16px; height: 16px; fill: currentColor; }
+@media (max-width: 700px) { .topbar-cvc span { display: none; } .topbar-cvc { padding: 0 9px; } }
 .topbar-time .tt-data { text-transform: capitalize; }
 .topbar-time .tt-ora { color: var(--text); font-weight: 500; }
 .app-iframe, .app-tabbar.visible ~ .iframe-container .app-iframe { height: calc(100vh - var(--topbar-h)); }
@@ -1169,6 +1175,9 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
     </div>
     </div>
     <div class="topbar-right">
+      <a class="topbar-cvc" data-solo-per="alberto.simola@pde.it,elisa.ferrario@pde.it,emidio.portelli@pde.it" style="display:none" href="https://albertospde.github.io/pde-hub/visibilita/" onclick="return openAppTab(event, this)" data-app-title="Chi vede cosa" title="Cosa vede ogni gruppo di utenti nel Hub e nelle app">
+        <svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.2 8.4 1 12c1.2 3.6 5.5 7 11 7s9.8-3.4 11-7c-1.2-3.6-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chi vede cosa</span>
+      </a>
       <span class="topbar-time" id="clock"></span>
       <div class="user-menu-wrap">
         <button class="user-btn" onclick="toggleDropdown()">
