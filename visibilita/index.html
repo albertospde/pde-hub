@@ -61,6 +61,25 @@ select option:disabled{color:var(--fg-3)}
 .stato{align-self:start;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .stato.attivo{background:rgba(47,209,139,.15);color:var(--si)}
 .stato.grigio{background:rgba(120,135,160,.18);color:var(--fg-2)}
+.matita{font:600 13px Montserrat,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;cursor:pointer}
+.matita[aria-pressed="true"]{background:linear-gradient(135deg,var(--acc),var(--acc-2));color:#fff;border-color:transparent}
+.matita:disabled{opacity:.5;cursor:not-allowed}
+.banner-mod{display:none;margin:0 0 14px;padding:10px 14px;border-radius:12px;border:1px solid var(--acc);background:rgba(31,111,229,.10);font-size:13px;color:var(--fg-2)}
+body.in-modifica .banner-mod{display:block}
+.c{display:inline-flex;align-items:center;gap:3px;flex-shrink:0}
+td .c, td.cg{white-space:nowrap}
+.cella-mod{border:0;padding:0;background:none;cursor:pointer;border-radius:7px;outline:2px dashed var(--acc);outline-offset:1px}
+.cella-mod:hover{outline-style:solid}
+.cella-reset{border:0;background:none;color:var(--fg-2);cursor:pointer;font-size:14px;padding:0 2px}
+.mod{color:var(--acc-2);font-size:10px;margin-left:2px;cursor:help}
+.avviso{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;z-index:20;
+  background:#0f9e63;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 32px)}
+.avviso.on{opacity:1;transform:translate(-50%,0)}
+.avviso.errore{background:#c43d3d}
+.azioni-g{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.naviga{font:600 13px Montserrat,sans-serif;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#c2410c,#f59e0b);box-shadow:0 4px 14px rgba(245,158,11,.3);white-space:nowrap}
+.naviga:disabled{cursor:not-allowed;opacity:.5;box-shadow:none;background:#6c7a92}
 .banner{grid-column:1/-1;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--card-2);border:1px dashed var(--fg-3);color:var(--fg-2);font-size:13px}
 .legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;font-size:12.5px;color:var(--fg-2)}
 .legenda span{display:inline-flex;align-items:center;gap:6px}
@@ -128,12 +147,15 @@ td .nota{display:block;font-size:11.5px;color:var(--fg-3)}
         <button type="button" data-vista="confronto">Confronta tutti</button>
       </div>
       <label class="chk"><input type="checkbox" id="mostra-no" checked> Mostra anche quello che non vede</label>
+      <button type="button" class="matita" id="btn-modifica" aria-pressed="false">✏️ Modifica permessi</button>
     </div>
   </div>
+  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = eccezione rispetto alla regola di base, ↺ per toglierla. I gestori vedono sempre tutto. Le sezioni dentro BookUp, Publisher, Events e Libra restano in sola lettura finché quelle app non leggono questi permessi.</div>
   <div class="pills" id="pills"></div>
   <div id="vista"></div>
   <p class="piede">Aggiornata a mano il 3 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
 </div>
+<div class="avviso" id="avviso" role="status"></div>
 <div class="riservato" id="riservato" hidden>
   <h2>Pagina riservata</h2>
   <p>Questa vista è disponibile solo per Alberto Simola, Elisa Ferrario ed Emidio Portelli. Apri il PDE Hub ed entra con il tuo account.</p>
@@ -178,37 +200,37 @@ const APPS = [
     { n: 'Organizzazione del team', v: INT },
     { n: 'PDE Agent AI', v: { gest: 'filtro' }, nota: { gest: 'Per ora solo Alberto' } },
     { g: 'Giri e prenotazioni' },
-    { n: 'Giro Manager', v: INT },
-    { n: 'BookUp', v: TUTTI_HUB, nota: { agenti: 'Con le sezioni e i filtri descritti sotto' } },
-    { n: 'PDE Libra (amministrazione)', v: INT },
-    { n: 'PDE Festival', v: { gest: 'filtro' }, nota: { gest: 'Per ora solo Alberto' } },
+    { k: 'https://albertospde.github.io/giro-manager/', n: 'Giro Manager', v: INT },
+    { k: 'https://albertospde.github.io/prenota/', n: 'BookUp', v: TUTTI_HUB, nota: { agenti: 'Con le sezioni e i filtri descritti sotto' } },
+    { k: 'https://albertospde.github.io/libra/', n: 'PDE Libra (amministrazione)', v: INT },
+    { k: 'https://albertospde.github.io/pde-festival/', n: 'PDE Festival', v: { gest: 'filtro' }, nota: { gest: 'Per ora solo Alberto' } },
     { g: 'Back office vendite' },
-    { n: 'Condizioni Commerciali', v: INT },
-    { n: 'Note di Credito', v: INT },
-    { n: 'Converti Upload', v: INT },
+    { k: 'https://albertospde.github.io/pde-condizioni-commerciali/', n: 'Condizioni Commerciali', v: INT },
+    { k: 'https://albertospde.github.io/note-di-credito/', n: 'Note di Credito', v: INT },
+    { k: 'https://albertospde.github.io/converti_upload/', n: 'Converti Upload', v: INT },
     { g: 'Dati e mercato' },
-    { n: 'PDE Analisi', v: SOLO_GEST },
-    { n: 'Quote di Mercato (QDM)', v: INT },
-    { n: 'GfK Book Insights (esterno)', v: INT },
+    { k: 'https://albertospde.github.io/pde-analisi/', n: 'PDE Analisi', v: SOLO_GEST },
+    { k: 'https://albertospde.github.io/qdm_pde/', n: 'Quote di Mercato (QDM)', v: INT },
+    { k: 'https://bi.gfk-e.com/signin/', n: 'GfK Book Insights (esterno)', v: INT },
     { g: 'Editori ed eventi' },
-    { n: 'BookUp Publisher Edition', v: SOLO_GEST },
-    { n: 'BookUp Events Edition', v: SOLO_GEST },
-    { n: 'PDE Newsweek', v: INT },
-    { n: 'Indie Libri', v: INT },
+    { k: 'https://albertospde.github.io/pde-hub/publisher/', n: 'BookUp Publisher Edition', v: SOLO_GEST },
+    { k: 'https://albertospde.github.io/pde-hub/events/', n: 'BookUp Events Edition', v: SOLO_GEST },
+    { k: 'https://albertospde.github.io/newsweek/', n: 'PDE Newsweek', v: INT },
+    { k: 'https://albertospde.github.io/indie-libri/', n: 'Indie Libri', v: INT },
     { g: 'Piattaforme esterne' },
-    { n: 'PDE RPN (Feltrinelli, esterno)', v: TUTTI_HUB },
-    { n: 'Template upload RPN', v: TUTTI_HUB },
-    { n: 'Portale Messaggerie (esterno)', v: TUTTI_HUB },
-    { n: 'Template upload Messaggerie', v: TUTTI_HUB },
+    { k: 'https://rpn.feltrinelli.it/#/auth/login', n: 'PDE RPN (Feltrinelli, esterno)', v: TUTTI_HUB },
+    { k: 'https://tdflwenlylhctxssatax.supabase.co/storage/v1/object/public/Template/Template%20Upload%20App%20RPN.xlsx', n: 'Template upload RPN', v: TUTTI_HUB },
+    { k: 'https://www.messaggerielibri.it', n: 'Portale Messaggerie (esterno)', v: TUTTI_HUB },
+    { k: 'https://tdflwenlylhctxssatax.supabase.co/storage/v1/object/public/Template/TEMPLATE_UPLOAD_MELI.xlsx', n: 'Template upload Messaggerie', v: TUTTI_HUB },
     { g: 'Team e utilità' },
-    { n: 'PDE Planning', v: INT },
-    { n: 'PDE Parking', v: INT },
-    { n: 'Portale Zucchetti (esterno)', v: INT },
-    { n: 'Ricerca Copertine', v: INT },
-    { n: 'Snellino', v: INT },
+    { k: 'https://albertospde.github.io/pde-planning/', n: 'PDE Planning', v: INT },
+    { k: 'https://albertospde.github.io/pde-hub/parking/', n: 'PDE Parking', v: INT },
+    { k: 'https://saas.hrzucchetti.it/hrpfeltrinelli/jsp/login.jsp', n: 'Portale Zucchetti (esterno)', v: INT },
+    { k: 'https://albertospde.github.io/pde_ricercacopertine/', n: 'Ricerca Copertine', v: INT },
+    { k: 'https://albertospde.github.io/snellino/', n: 'Snellino', v: INT },
     { g: 'Amministrazione' },
     { n: 'Gestione utenti e password', v: SOLO_GEST },
-    { n: 'PDE Life', v: SOLO_GEST },
+    { k: 'https://albertospde.github.io/pde-hub/life/', n: 'PDE Life', v: SOLO_GEST },
     { n: 'Chi vede cosa (questa pagina)', v: SOLO_GEST },
     { g: 'Menu utente' },
     { n: 'Tema chiaro/scuro, Cambia password, social, Esci', v: TUTTI_HUB },
@@ -287,7 +309,39 @@ const APPS = [
 const SIMBOLO = { si: '✓', filtro: '◐', opz: '+', no: '–' };
 const DICITURA = { si: 'Vede', filtro: 'Vede in parte', opz: 'Su abilitazione', no: 'Non vede' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const valore = (s, g) => (s.v && s.v[g]) || 'no';
+// ── Permessi modificabili (matita): tabella hub_permessi, letta e scritta tramite il PDE Hub (pagina madre) ──
+// Per ora si modificano le card del PDE Hub per Team PDE e Agenti; i gestori vedono sempre tutto.
+// Le sezioni dentro BookUp, Publisher, Events e Libra restano in sola lettura finché quelle app non leggono la tabella.
+let PERMESSI = [], modifica = false;
+const GRUPPI_MODIFICABILI = ['team', 'agenti'];
+const predefinito = (s, g) => (s.v && s.v[g]) || 'no';
+const override = (s, g) => s.k ? PERMESSI.find(p => p.voce === s.k && p.gruppo === g) : null;
+const valore = (s, g) => { const o = override(s, g); return o ? o.valore : predefinito(s, g); };
+const modificabile = (s, g) => !!s.k && GRUPPI_MODIFICABILI.includes(g);
+const dataIt = d => { try { return new Date(d).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+// simbolo della cella; in modifica, sulle voci modificabili, diventa un pulsante (✓ ↔ –) con ↺ per tornare alla regola di base
+function cella(s, g){
+  const v = valore(s, g), o = override(s, g);
+  const segno = o ? `<span class="mod" title="Modificato${o.aggiornato_da ? ' da ' + esc(o.aggiornato_da) : ''}${o.aggiornato_il ? ' il ' + dataIt(o.aggiornato_il) : ''} (di base: ${DICITURA[predefinito(s, g)].toLowerCase()})">●</span>` : '';
+  if (!modifica || !modificabile(s, g)) return simbolo(v) + segno;
+  return `<button type="button" class="cella-mod" data-k="${esc(s.k)}" data-g="${g}" title="Clicca per ${v === 'no' ? 'far vedere' : 'nascondere'}">${simbolo(v)}</button>${segno}`
+    + (o ? `<button type="button" class="cella-reset" data-k="${esc(s.k)}" data-g="${g}" title="Torna alla regola di base">↺</button>` : '');
+}
+async function salvaPermesso(k, g, reset){
+  const s = APPS[0].sez.find(x => x.k === k), h = hub();
+  if (!s || !h) return;
+  const nuovo = reset ? null : (valore(s, g) === 'no' ? 'si' : 'no');
+  const daSalvare = nuovo === predefinito(s, g) ? null : nuovo;   // uguale alla regola di base = nessuna eccezione
+  try { PERMESSI = await h.hubPermessoSalva(k, g, daSalvare); avviso(`${s.n}: ${G[g].nome} ${valore(s, g) === 'no' ? 'non la vede più' : 'ora la vede'}`); }
+  catch (e) { avviso('Permesso non salvato: ' + (e.message || e), true); }
+  disegna();
+}
+let avvisoTimer = null;
+function avviso(t, errore){
+  const el = document.getElementById('avviso');
+  el.textContent = t; el.className = 'avviso on' + (errore ? ' errore' : '');
+  clearTimeout(avvisoTimer); avvisoTimer = setTimeout(() => { el.className = 'avviso'; }, 3500);
+}
 const simbolo = v => `<span class="v ${v}" title="${DICITURA[v]}" aria-label="${DICITURA[v]}">${SIMBOLO[v]}</span>`;
 
 const stato = { gruppo: 'agenti', vista: 'gruppo' };
@@ -309,7 +363,8 @@ function vistaGruppo(){
   const legenda = `<div class="legenda">${['si', 'filtro', 'opz', 'no'].map(v => `<span>${simbolo(v)} ${DICITURA[v]}</span>`).join('')}</div>`;
   const testa = `<section class="gruppo">
     <div><h2>${esc(g.nome)}</h2><div class="chi">${esc(g.chi)}</div></div>
-    <span class="stato ${g.attivo ? 'attivo' : 'grigio'}">${g.attivo ? '● ' + esc(g.breve) : 'Non ancora attivo'}</span>
+    <div class="azioni-g"><span class="stato ${g.attivo ? 'attivo' : 'grigio'}">${g.attivo ? '● ' + esc(g.breve) : 'Non ancora attivo'}</span>
+      ${pulsanteNaviga(g)}</div>
     <p>${esc(g.desc)}</p>
     ${g.attivo ? '' : '<div class="banner"><b>Gruppo non ancora attivo.</b> Il lavoro è già fatto: qui sotto, in grigio, quello che vedranno quando apriremo gli account.</div>'}
   </section>`;
@@ -322,7 +377,7 @@ function vistaGruppo(){
       if (s.g) { gruppoAperto = `<li class="g">${esc(s.g)}</li>`; return; }
       const v = valore(s, g.id), nota = s.nota && s.nota[g.id];
       if (gruppoAperto) { righe += gruppoAperto.replace('class="g"', `class="g${v === 'no' ? ' gno' : ''}"`); gruppoAperto = null; }
-      righe += `<li class="r ${v}">${simbolo(v)}<span class="t"><span class="n">${esc(s.n)}</span>${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</span></li>`;
+      righe += `<li class="r ${v}"><span class="c">${cella(s, g.id)}</span><span class="t"><span class="n">${esc(s.n)}</span>${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</span></li>`;
     });
     const nonUsa = vede === 0;
     const notaG = a.notaGruppo && a.notaGruppo[g.id];
@@ -336,6 +391,20 @@ function vistaGruppo(){
   return testa + legenda + `<div class="grid">${ordinate.map(s => s.html).join('')}</div>`;
 }
 
+// "Naviga come": il PDE Hub (pagina madre) si mostra come lo vede il gruppo scelto. Per ora Hub per Team e Agenti;
+// le app nelle schede ricevono ?pde_simula=<gruppo> e lo applicano quando lo supportano.
+const SIMULABILI = ['team', 'agenti'];
+const hub = () => { try { return window.parent !== window && typeof window.parent.hubSimula === 'function' ? window.parent : null; } catch (e) { return null; } };
+function pulsanteNaviga(g){
+  if (g.id === 'gest') return '';
+  if (!SIMULABILI.includes(g.id)) return `<button type="button" class="naviga" disabled title="Serve il supporto dentro ${g.id === 'editori' ? 'Publisher Edition' : 'Libra'}">▶ Naviga come ${esc(g.nome)} · in arrivo</button>`;
+  return `<button type="button" class="naviga" data-naviga="${g.id}"${hub() ? '' : ' disabled title="Apri questa pagina dal PDE Hub"'}>▶ Naviga come ${esc(g.nome)}</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-naviga]'); if (!b) return;
+  const h = hub(); if (h) h.hubSimula(b.dataset.naviga);
+});
+
 function vistaConfronto(){
   document.body.classList.remove('inattivo');
   const th = GRUPPI.map(g => `<th class="cg${g.attivo ? '' : ' grigio'}">${esc(g.nome)}${g.attivo ? '' : '<br><small>non ancora attivo</small>'}</th>`).join('');
@@ -347,7 +416,7 @@ function vistaConfronto(){
       if (s.g) { gr = s.g; return; }
       righe += `<tr class="${GRUPPI.every(g => valore(s, g.id) === 'no') ? 'tutti-no' : ''}"><td>${gr ? `<small style="color:var(--fg-3)">${esc(gr)} · </small>` : ''}${esc(s.n)}</td>${GRUPPI.map(g => {
         const v = valore(s, g.id), nota = s.nota && s.nota[g.id];
-        return `<td class="cg${g.attivo ? '' : ' grigio'}">${simbolo(v)}${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</td>`;
+        return `<td class="cg${g.attivo ? '' : ' grigio'}">${cella(s, g.id)}${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</td>`;
       }).join('')}</tr>`;
     });
   });
@@ -370,7 +439,23 @@ function avvia(){
   document.querySelectorAll('.seg [data-vista]').forEach(b => b.addEventListener('click', () => { stato.vista = b.dataset.vista; disegna(); }));
   const mostra = document.getElementById('mostra-no');
   mostra.addEventListener('change', () => document.body.classList.toggle('nascondi-no', !mostra.checked));
+  // matita: si attiva solo dentro il PDE Hub (serve la sessione per salvare)
+  const btn = document.getElementById('btn-modifica');
+  if (!hub()) { btn.disabled = true; btn.title = 'Apri questa pagina dal PDE Hub per modificare i permessi'; }
+  btn.addEventListener('click', () => {
+    modifica = !modifica; btn.setAttribute('aria-pressed', modifica);
+    document.body.classList.toggle('in-modifica', modifica);
+    // in modifica si vede tutto, anche quello che il gruppo non vede (altrimenti non lo si può riaccendere)
+    if (modifica && !mostra.checked) { mostra.checked = true; document.body.classList.remove('nascondi-no'); }
+    disegna();
+  });
+  document.getElementById('vista').addEventListener('click', e => {
+    const b = e.target.closest('.cella-mod, .cella-reset'); if (!b) return;
+    salvaPermesso(b.dataset.k, b.dataset.g, b.classList.contains('cella-reset'));
+  });
   disegna();
+  const h = hub();
+  if (h && typeof h.hubPermessiLeggi === 'function') h.hubPermessiLeggi().then(p => { PERMESSI = p || []; disegna(); }).catch(() => {});
 }
 
 // Accesso: stessa sessione del PDE Hub (stesso dominio), solo per i tre utenti ammessi

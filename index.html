@@ -1020,6 +1020,16 @@ html[data-theme="light"] .role-agente { background: rgba(168,120,26,.10); border
 .topbar .app-tab.active .app-tab-reload:hover { color: #fff; background: rgba(255,255,255,.22); }
 .topbar-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .topbar-time { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* Permessi modificati da "Chi vede cosa" (hub_permessi): vincono sulle regole di ruolo e data-solo-per */
+.card-app.perm-si, .card-ext.perm-si, .card-download.perm-si { display: flex !important; }
+.card-app.perm-no, .card-ext.perm-no, .card-download.perm-no { display: none !important; }
+/* Simulazione "Naviga come": avviso fisso in basso con il pulsante per uscire */
+.sim-banner { display: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3000; max-width: calc(100% - 32px);
+  align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 10px 12px 10px 18px; border-radius: 999px;
+  background: linear-gradient(135deg, #c2410c, #f59e0b); color: #fff; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+body.in-simulazione .sim-banner { display: flex; }
+.sim-banner button { border: 0; border-radius: 999px; padding: 7px 14px; font: 600 12.5px inherit; font-family: inherit; cursor: pointer; background: #fff; color: #9a3412; }
+body.in-simulazione .app-tabbar, body.in-simulazione .topbar { box-shadow: inset 0 -3px 0 #f59e0b; }
 /* "Chi vede cosa": pulsante in alto, solo per i gestori in data-solo-per */
 .topbar-cvc { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
   font-size: 12.5px; font-weight: 600; text-decoration: none; color: var(--text); border: 1px solid var(--border); background: rgba(31,111,229,.10); }
@@ -1175,6 +1185,8 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
     </div>
     </div>
     <div class="topbar-right">
+      <div class="sim-banner" role="status">👁 Stai navigando come <b id="sim-nome"></b> · i dati restano quelli del tuo account
+        <button type="button" onclick="hubSimulaEsci()">Esci dalla simulazione</button></div>
       <a class="topbar-cvc" data-solo-per="alberto.simola@pde.it,elisa.ferrario@pde.it,emidio.portelli@pde.it" style="display:none" href="https://albertospde.github.io/pde-hub/visibilita/" onclick="return openAppTab(event, this)" data-app-title="Chi vede cosa" title="Cosa vede ogni gruppo di utenti nel Hub e nelle app">
         <svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.2 8.4 1 12c1.2 3.6 5.5 7 11 7s9.8-3.4 11-7c-1.2-3.6-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chi vede cosa</span>
       </a>
@@ -1673,7 +1685,8 @@ let tabsInRipristino = false;
 // Parametro anti-cache: altrimenti l'iframe può riaprire una versione vecchia dell'app
 // (GitHub Pages la tiene in cache fino a 10 minuti) anche dopo un aggiornamento.
 function urlAggiornato(url) {
-  return url + (url.includes('?') ? '&' : '?') + '_v=' + Date.now();
+  const sim = typeof hubSimulazione !== 'undefined' && hubSimulazione ? '&pde_simula=' + hubSimulazione : '';
+  return url + (url.includes('?') ? '&' : '?') + '_v=' + Date.now() + sim;
 }
 
 // Le schede aperte restano in sessionStorage: dopo F5 si riaprono (Gestione utenti esclusa).
@@ -2052,8 +2065,9 @@ async function doLogout() {
   if (openTabs[USERS_TAB_KEY]) closeTab({ stopPropagation(){} }, USERS_TAB_KEY);
   usersCache = [];
   haAzzera();
-  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario');
-  try { sessionStorage.removeItem(TABS_STORAGE_KEY); } catch (e) {}
+  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione');
+  hubSimulazione = null; hubUtenteVero = null;
+  try { sessionStorage.removeItem(TABS_STORAGE_KEY); sessionStorage.removeItem('hub-simula'); } catch (e) {}
   await sb.auth.signOut({ scope: 'local' });
   showScreen('screen-login');
   document.getElementById('login-email').value = '';
@@ -2407,6 +2421,91 @@ function hubSezioniVuote(){
 }
 
 // ── Mostra app ──
+// Cosa vede l'utente nel Hub: gestore (Gestione utenti), data-solo-per (per email), ruolo agente, calendario (admin)
+let hubUtenteVero = null;
+function hubApplicaVista(u){
+  document.body.classList.toggle('is-gestore', !!u.gestore);
+  // App in prova riservate a pochi utenti: data-solo-per="email1,email2" (nascoste a tutti gli altri)
+  document.querySelectorAll('[data-solo-per]').forEach(el => {
+    const ammessi = el.dataset.soloPer.split(',').map(x => x.trim().toLowerCase());
+    el.style.display = ammessi.includes(String(u.email).toLowerCase()) ? '' : 'none';
+  });
+  document.body.classList.toggle('ruolo-interno', u.role !== 'agente');
+  document.body.classList.toggle('vede-calendario', u.role === 'admin');
+  // Permessi modificati con la matita in "Chi vede cosa" (tabella hub_permessi): per il gruppo dell'utente
+  // una card si mostra (si) o si nasconde (no) anche contro la regola scritta nel codice. I gestori vedono sempre tutto.
+  const gruppo = u.gestore ? null : u.role === 'agente' ? 'agenti' : 'team';
+  document.querySelectorAll('.card-app[href], .card-ext[href], .card-download[href]').forEach(c => {
+    c.classList.remove('perm-si', 'perm-no');
+    const p = gruppo && hubPermessi.find(x => x.voce === c.getAttribute('href') && x.gruppo === gruppo);
+    if (p) c.classList.add(p.valore === 'si' ? 'perm-si' : 'perm-no');
+  });
+  hubSezioniVuote();
+  requestAnimationFrame(hubAdattaLoghi);
+}
+
+// ── Permessi delle card (dashboard "Chi vede cosa"): letti all'accesso, modificabili solo da Alberto, Elisa, Emidio ──
+let hubPermessi = [];
+async function hubPermessiCarica(){
+  const { data, error } = await sb.from('hub_permessi').select('voce,gruppo,valore,aggiornato_da,aggiornato_il');
+  hubPermessi = error ? [] : (data || []);
+  return hubPermessi;
+}
+// chiamate dalla pagina Chi vede cosa (stesso dominio, dentro la scheda del Hub)
+function hubPermessiLeggi(){ return hubPermessiCarica(); }
+async function hubPermessoSalva(voce, gruppo, valore){
+  if (!hubUtenteVero || !HUB_SIM_AMMESSI.includes(hubUtenteVero.email)) throw new Error('Non autorizzato');
+  const q = valore === null
+    ? sb.from('hub_permessi').delete().eq('voce', voce).eq('gruppo', gruppo)
+    : sb.from('hub_permessi').upsert({ voce, gruppo, valore }, { onConflict: 'voce,gruppo' });
+  const { error } = await q;
+  if (error) throw error;
+  await hubPermessiCarica();
+  if (!hubSimulazione) hubApplicaVista(hubUtenteVero);
+  return hubPermessi;
+}
+
+// ── Simulazione "Naviga come": solo per Alberto, Elisa ed Emidio (si avvia dalla pagina Chi vede cosa) ──
+// Il Hub si mostra come lo vede un altro gruppo; le app aperte nelle schede ricevono ?pde_simula=<gruppo>
+// e lo applicano se lo supportano. I dati restano quelli del proprio account: è una prova di cosa si vede.
+const HUB_SIM_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
+const HUB_SIM = { team: { nome: 'Team PDE', role: 'admin' }, agenti: { nome: 'Agente', role: 'agente' } };
+let hubSimulazione = null;
+function hubSimula(gruppo){
+  if (!hubUtenteVero || !HUB_SIM_AMMESSI.includes(hubUtenteVero.email) || !HUB_SIM[gruppo]) return false;
+  hubSimulazione = gruppo;
+  try { sessionStorage.setItem('hub-simula', gruppo); } catch (e) {}
+  // l'avviso sta nel body: dentro la barra (che ha backdrop-filter) il position:fixed resterebbe in alto
+  const avviso = document.querySelector('.sim-banner');
+  if (avviso.parentElement !== document.body) document.body.appendChild(avviso);
+  document.body.classList.add('in-simulazione');
+  document.getElementById('sim-nome').textContent = HUB_SIM[gruppo].nome;
+  hubApplicaVista({ email: '', role: HUB_SIM[gruppo].role, gestore: false });
+  // le schede delle app che il gruppo non vede si chiudono; le altre si ricaricano in simulazione
+  Object.keys(openTabs).forEach(u => {
+    const card = [...document.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === u);
+    if (!card || getComputedStyle(card).display === 'none') closeTab({ stopPropagation(){} }, u);
+    else openTabs[u].iframeEl.src = urlAggiornato(u);
+  });
+  goHome();
+  if (hc.avviato) hcDisegna();
+  return true;
+}
+function hubSimulaEsci(){
+  if (!hubSimulazione) return;
+  hubSimulazione = null;
+  try { sessionStorage.removeItem('hub-simula'); } catch (e) {}
+  document.body.classList.remove('in-simulazione');
+  hubApplicaVista(hubUtenteVero);
+  Object.keys(openTabs).forEach(u => { if (openTabs[u].iframeEl) openTabs[u].iframeEl.src = urlAggiornato(u); });
+  if (hc.avviato) hcDisegna();
+}
+function hubSimulaRiprendi(){
+  let g = null;
+  try { g = sessionStorage.getItem('hub-simula'); } catch (e) {}
+  if (g) hubSimula(g);
+}
+
 async function showAppForUser() {
   // Utente verificato dal server; se Supabase non risponde, quello della sessione salvata nel browser.
   // Senza nessuno dei due le app interne restano nascoste (classe ruolo-interno assente).
@@ -2421,18 +2520,12 @@ async function showAppForUser() {
 
     // ── Filtro per ruolo agente ──
     const role = user.app_metadata?.role || user.user_metadata?.role || '';
-    document.body.classList.toggle('is-gestore', user.app_metadata?.gestione_utenti === true);
-    // App in prova riservate a pochi utenti: data-solo-per="email1,email2" (nascoste a tutti gli altri)
-    document.querySelectorAll('[data-solo-per]').forEach(el => {
-      const ammessi = el.dataset.soloPer.split(',').map(x => x.trim().toLowerCase());
-      el.style.display = ammessi.includes(String(email).toLowerCase()) ? '' : 'none';
-    });
-    document.body.classList.toggle('ruolo-interno', role !== 'agente');
+    hubUtenteVero = { email: String(email).toLowerCase(), role, gestore: user.app_metadata?.gestione_utenti === true };
+    await hubPermessiCarica().catch(() => {});
+    hubApplicaVista(hubUtenteVero);
     // Calendario PDE: solo admin (in agenti_pde sono gli Amministratori e i Responsabili)
-    const vedeCal = role === 'admin';
-    document.body.classList.toggle('vede-calendario', vedeCal);
-    if (vedeCal) hcAvvia(email);
-    hubSezioniVuote();
+    if (role === 'admin') hcAvvia(email);
+    hubSimulaRiprendi();
   }
   requestAnimationFrame(hubAdattaLoghi);
   if (user) aggAvvia();
@@ -2624,14 +2717,16 @@ function hcBreve(t){
 }
 
 function hcVociGiorno(d){
-  return [...(hc.voci.get(hcIso(d)) || []), ...hcVociCalcolate(d)].filter(v => hc.filtri.has(v.cat));
+  return [...(hc.voci.get(hcIso(d)) || []), ...hcVociCalcolate(d)].filter(v => hc.filtri.has(v.cat) && hcCatVisibile(v.cat));
 }
+// categorie degli eventi: solo per chi li vede (non durante la simulazione "Naviga come")
+const hcCatVisibile = k => !(k === 'evEd' || k === 'evPde') || hcEvOk();
 
 function hcDisegna(){
   const m = hc.mese, o = hcOggi();
   document.getElementById('hc-title').textContent = `${HC_MESI[m.getMonth()]} ${m.getFullYear()}`;
   const chips = document.getElementById('hc-chips');
-  chips.innerHTML = Object.entries(HC_CAT).map(([k, c]) =>
+  chips.innerHTML = Object.entries(HC_CAT).filter(([k]) => hcCatVisibile(k)).map(([k, c]) =>
     `<button type="button" class="hc-chip ${hc.filtri.has(k) ? 'on' : ''}" data-hc-f="${k}" style="--hc:${c.col}" aria-pressed="${hc.filtri.has(k)}"><i></i>${c.nome}</button>`).join('');
   chips.querySelectorAll('[data-hc-f]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.hcF; hc.filtri.has(k) ? hc.filtri.delete(k) : hc.filtri.add(k); hcDisegna();
@@ -2992,7 +3087,7 @@ document.getElementById('an-form').addEventListener('submit', async e => {
 
 // ── Eventi di BookUp Events Edition (editori e interni PDE): nuova funzione, per ora solo per questi utenti ──
 const HC_EV_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
-const hcEvOk = () => document.body.classList.contains('vede-calendario') && HC_EV_AMMESSI.includes(hc.email);
+const hcEvOk = () => document.body.classList.contains('vede-calendario') && HC_EV_AMMESSI.includes(hc.email) && !hubSimulazione;
 async function hcCaricaEventi(){
   if (!hcEvOk()) return;
   const { data, error } = await sb.rpc('ev_calendario_hub');
