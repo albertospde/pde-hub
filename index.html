@@ -1030,6 +1030,16 @@ html[data-theme="light"] .role-agente { background: rgba(168,120,26,.10); border
 body.in-simulazione .sim-banner { display: flex; }
 .sim-banner button { border: 0; border-radius: 999px; padding: 7px 14px; font: 600 12.5px inherit; font-family: inherit; cursor: pointer; background: #fff; color: #9a3412; }
 body.in-simulazione .app-tabbar, body.in-simulazione .topbar { box-shadow: inset 0 -3px 0 #f59e0b; }
+/* Tendina "Vedi come" nella barra: solo per Alberto, Elisa, Emidio (classe puo-simulare, legata all'utente vero:
+   resta visibile anche durante la simulazione, per cambiare gruppo o tornare a sé) */
+.sim-select { display: none; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 10px; border-radius: 999px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 600; color: var(--text); border: 1px solid var(--border); background: rgba(31,111,229,.10); cursor: pointer; }
+body.puo-simulare .sim-select { display: inline-flex; }
+.sim-select svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+.sim-select select { font: inherit; color: inherit; background: transparent; border: 0; outline: 0; cursor: pointer; padding: 4px 6px; max-width: 160px; }
+.sim-select select option { color: #16204a; background: #fff; }
+body.in-simulazione .sim-select { background: linear-gradient(135deg, #c2410c, #f59e0b); border-color: transparent; color: #fff; }
+@media (max-width: 700px) { .sim-lbl { display: none; } }
 /* "Chi vede cosa": pulsante in alto, solo per i gestori in data-solo-per */
 .topbar-cvc { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
   font-size: 12.5px; font-weight: 600; text-decoration: none; color: var(--text); border: 1px solid var(--border); background: rgba(31,111,229,.10); }
@@ -1187,6 +1197,17 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
     <div class="topbar-right">
       <div class="sim-banner" role="status">👁 Stai navigando come <b id="sim-nome"></b> · i dati restano quelli del tuo account
         <button type="button" onclick="hubSimulaEsci()">Esci dalla simulazione</button></div>
+      <label class="sim-select" title="Guarda il Hub esattamente come lo vede un altro gruppo di utenti">
+        <svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.2 8.4 1 12c1.2 3.6 5.5 7 11 7s9.8-3.4 11-7c-1.2-3.6-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+        <span class="sim-lbl">Vedi come</span>
+        <select id="sim-gruppo" onchange="hubSimulaDaTendina(this.value)" aria-label="Vedi il Hub come">
+          <option value="">Me (gestore)</option>
+          <option value="team">Team PDE</option>
+          <option value="agenti">Agente</option>
+          <option value="editori" disabled>Editore · non ancora attivo</option>
+          <option value="librai" disabled>Libraio · non ancora attivo</option>
+        </select>
+      </label>
       <a class="topbar-cvc" data-solo-per="alberto.simola@pde.it,elisa.ferrario@pde.it,emidio.portelli@pde.it" style="display:none" href="https://albertospde.github.io/pde-hub/visibilita/" onclick="return openAppTab(event, this)" data-app-title="Chi vede cosa" title="Cosa vede ogni gruppo di utenti nel Hub e nelle app">
         <svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.2 8.4 1 12c1.2 3.6 5.5 7 11 7s9.8-3.4 11-7c-1.2-3.6-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg><span>Chi vede cosa</span>
       </a>
@@ -2065,7 +2086,7 @@ async function doLogout() {
   if (openTabs[USERS_TAB_KEY]) closeTab({ stopPropagation(){} }, USERS_TAB_KEY);
   usersCache = [];
   haAzzera();
-  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione');
+  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione', 'puo-simulare');
   hubSimulazione = null; hubUtenteVero = null;
   try { sessionStorage.removeItem(TABS_STORAGE_KEY); sessionStorage.removeItem('hub-simula'); } catch (e) {}
   await sb.auth.signOut({ scope: 'local' });
@@ -2480,6 +2501,7 @@ function hubSimula(gruppo){
   if (avviso.parentElement !== document.body) document.body.appendChild(avviso);
   document.body.classList.add('in-simulazione');
   document.getElementById('sim-nome').textContent = HUB_SIM[gruppo].nome;
+  document.getElementById('sim-gruppo').value = gruppo;
   hubApplicaVista({ email: '', role: HUB_SIM[gruppo].role, gestore: false });
   // le schede delle app che il gruppo non vede si chiudono; le altre si ricaricano in simulazione
   Object.keys(openTabs).forEach(u => {
@@ -2496,9 +2518,17 @@ function hubSimulaEsci(){
   hubSimulazione = null;
   try { sessionStorage.removeItem('hub-simula'); } catch (e) {}
   document.body.classList.remove('in-simulazione');
+  document.getElementById('sim-gruppo').value = '';
   hubApplicaVista(hubUtenteVero);
   Object.keys(openTabs).forEach(u => { if (openTabs[u].iframeEl) openTabs[u].iframeEl.src = urlAggiornato(u); });
   if (hc.avviato) hcDisegna();
+}
+// tendina "Vedi come" nella barra in alto
+function hubSimulaDaTendina(g){
+  if (!g) { hubSimulaEsci(); goHome(); return; }
+  if (hubSimulazione === g) return;
+  if (hubSimulazione) hubSimulaEsci();
+  if (!hubSimula(g)) document.getElementById('sim-gruppo').value = hubSimulazione || '';
 }
 function hubSimulaRiprendi(){
   let g = null;
@@ -2522,6 +2552,7 @@ async function showAppForUser() {
     const role = user.app_metadata?.role || user.user_metadata?.role || '';
     hubUtenteVero = { email: String(email).toLowerCase(), role, gestore: user.app_metadata?.gestione_utenti === true };
     await hubPermessiCarica().catch(() => {});
+    document.body.classList.toggle('puo-simulare', HUB_SIM_AMMESSI.includes(hubUtenteVero.email));
     hubApplicaVista(hubUtenteVero);
     // Calendario PDE: solo admin (in agenti_pde sono gli Amministratori e i Responsabili)
     if (role === 'admin') hcAvvia(email);

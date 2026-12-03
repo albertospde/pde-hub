@@ -1,0 +1,178 @@
+/* PDE · accesso condiviso alle app (kit del PDE Hub, come pde-app-logo.css: si collega, non si copia)
+
+   In ogni app PDE, nel <head>, PRIMA degli altri script:
+     <script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js" data-login="#login-screen"></script>
+
+   Cosa fa:
+   1. Se l'utente è già collegato al PDE Hub (stessa sessione Supabase, stesso dominio albertospde.github.io)
+      nasconde subito la schermata di login dell'app (selettore in data-login): l'app entra senza chiedere la password.
+   2. Controlla se il gruppo dell'utente può usare questa app (regole qui sotto + eccezioni messe con la matita in
+      "Chi vede cosa", tabella hub_permessi). Se non può: popup "Non sei abilitato ad accedere a questa app".
+   3. "Vedi come": se l'app è aperta dal Hub con ?pde_simula=team|agenti (solo Alberto, Elisa, Emidio), si comporta
+      come per quel gruppo. L'app può leggere window.PDE_ACCESSO.gruppo / .simula per adattare le sue sezioni.
+
+   Attributi facoltativi dello <script>:
+     data-login="#id"   selettore della schermata di login da nascondere quando la sessione c'è già
+     data-app="URL"     indirizzo dell'app come nella card del Hub (di solito si ricava da solo dall'indirizzo della pagina)
+     data-solo-regole   carica solo le regole (per la pagina Chi vede cosa), senza controlli né popup
+
+   Attenzione: è un controllo di interfaccia. I dati restano protetti dalle regole (RLS) del database. */
+(function () {
+  'use strict';
+  const SUPABASE_URL = 'https://tdflwenlylhctxssatax.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q';
+  const CHIAVE_SESSIONE = 'sb-tdflwenlylhctxssatax-auth-token';
+  const HUB = 'https://albertospde.github.io/pde-hub/';
+  const GESTORI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
+  const B = 'https://albertospde.github.io/';
+
+  // ── Regole di base: chi può usare ogni app / card del Hub (stessa chiave delle card: il loro href) ──
+  // gruppi: gest (gestori), team (admin), agenti, editori, librai. soloPer = solo queste email tra i gestori.
+  const INT = ['gest', 'team'];
+  const TUTTI = ['gest', 'team', 'agenti'];
+  const REGOLE = {
+    [B + 'giro-manager/']: { nome: 'Giro Manager', gruppi: INT },
+    [B + 'prenota/']: { nome: 'BookUp', gruppi: TUTTI },
+    [B + 'libra/']: { nome: 'PDE Libra', gruppi: INT.concat('librai') },
+    [B + 'pde-festival/']: { nome: 'PDE Festival', gruppi: ['gest'], soloPer: ['alberto.simola@pde.it'] },
+    [B + 'pde-condizioni-commerciali/']: { nome: 'Condizioni Commerciali', gruppi: INT },
+    [B + 'note-di-credito/']: { nome: 'Note di Credito', gruppi: INT },
+    [B + 'converti_upload/']: { nome: 'Converti Upload', gruppi: INT },
+    [B + 'pde-analisi/']: { nome: 'PDE Analisi', gruppi: ['gest'] },
+    [B + 'qdm_pde/']: { nome: 'Quote di Mercato', gruppi: INT },
+    'https://bi.gfk-e.com/signin/': { nome: 'GfK Book Insights', gruppi: INT, esterno: true },
+    [B + 'pde-hub/publisher/']: { nome: 'BookUp Publisher Edition', gruppi: ['gest', 'editori'] },
+    [B + 'pde-hub/events/']: { nome: 'BookUp Events Edition', gruppi: ['gest'] },
+    [B + 'newsweek/']: { nome: 'PDE Newsweek', gruppi: INT },
+    [B + 'indie-libri/']: { nome: 'Indie Libri', gruppi: INT },
+    'https://rpn.feltrinelli.it/#/auth/login': { nome: 'PDE RPN', gruppi: TUTTI, esterno: true },
+    'https://tdflwenlylhctxssatax.supabase.co/storage/v1/object/public/Template/Template%20Upload%20App%20RPN.xlsx': { nome: 'Template upload RPN', gruppi: TUTTI, esterno: true },
+    'https://www.messaggerielibri.it': { nome: 'Portale Messaggerie', gruppi: TUTTI, esterno: true },
+    'https://tdflwenlylhctxssatax.supabase.co/storage/v1/object/public/Template/TEMPLATE_UPLOAD_MELI.xlsx': { nome: 'Template upload Messaggerie', gruppi: TUTTI, esterno: true },
+    [B + 'pde-planning/']: { nome: 'PDE Planning', gruppi: INT },
+    [B + 'pde-hub/parking/']: { nome: 'PDE Parking', gruppi: INT },
+    'https://saas.hrzucchetti.it/hrpfeltrinelli/jsp/login.jsp': { nome: 'Portale Zucchetti', gruppi: INT, esterno: true },
+    [B + 'pde_ricercacopertine/']: { nome: 'Ricerca Copertine', gruppi: INT },
+    [B + 'snellino/']: { nome: 'Snellino', gruppi: INT },
+    [B + 'pde-hub/life/']: { nome: 'PDE Life', gruppi: ['gest'] },
+    [B + 'pde-hub/visibilita/']: { nome: 'Chi vede cosa', gruppi: ['gest'] },
+  };
+
+  // valore di base per la pagina Chi vede cosa: { gest: 'si'|'filtro', team: 'si', ... }
+  function predefiniti(href) {
+    const r = REGOLE[href]; if (!r) return null;
+    const v = {};
+    r.gruppi.forEach(g => { v[g] = g === 'gest' && r.soloPer ? 'filtro' : 'si'; });
+    return v;
+  }
+
+  // ── Sessione condivisa col Hub ──
+  function leggiSessione() {
+    try { return JSON.parse(localStorage.getItem(CHIAVE_SESSIONE) || 'null'); } catch (e) { return null; }
+  }
+  function gruppoDi(user) {
+    if (!user) return null;
+    const email = String(user.email || '').toLowerCase();
+    const md = user.app_metadata || {};
+    const role = md.role || (user.user_metadata || {}).role || '';
+    if (md.gestione_utenti === true || GESTORI.includes(email)) return 'gest';
+    if (role === 'agente') return 'agenti';
+    if (role === 'editore') return 'editori';
+    if (role === 'libraio') return 'librai';
+    return 'team';   // admin e altri ruoli interni, come nel Hub
+  }
+
+  // ── Questa app ──
+  const script = document.currentScript;
+  const attr = n => (script && script.getAttribute(n)) || '';
+  const soloRegole = !!(script && script.hasAttribute('data-solo-regole'));
+  function hrefApp() {
+    const dato = attr('data-app');
+    if (dato) return dato;
+    const parti = location.pathname.split('/').filter(Boolean);
+    // pagine dentro il repo del Hub: /pde-hub/<app>/ ; le altre: /<repo>/
+    const n = parti[0] === 'pde-hub' && parti[1] && !/\.html?$/.test(parti[1]) ? 2 : 1;
+    return B + parti.slice(0, n).join('/') + '/';
+  }
+
+  const api = { REGOLE, predefiniti, gruppoDi, gruppo: null, simula: null, utente: null, abilitato: null, app: null };
+  window.PDE_ACCESSO = api;
+  if (soloRegole) return;
+
+  const app = hrefApp();
+  api.app = app;
+  const regola = REGOLE[app];
+
+  // 1. sessione già presente: login nascosto subito (prima che l'app lo disegni)
+  const selLogin = attr('data-login');
+  const stile = document.createElement('style');
+  stile.textContent = (selLogin ? `html.pde-sessione ${selLogin}{display:none!important}` : '') +
+    '#pde-accesso-no{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;' +
+    'background:rgba(6,12,28,.72);backdrop-filter:blur(6px);font-family:Montserrat,"Segoe UI",system-ui,sans-serif}' +
+    '#pde-accesso-no .box{background:#fff;color:#0f1c4d;border-radius:18px;max-width:420px;width:100%;padding:26px 24px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.4)}' +
+    '#pde-accesso-no .ico{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:#fdecec;color:#c43d3d;font-size:26px}' +
+    '#pde-accesso-no h2{margin:0 0 8px;font-size:19px}#pde-accesso-no p{margin:0 0 18px;color:#45587e;font-size:14px;line-height:1.45}' +
+    '#pde-accesso-no a,#pde-accesso-no button{display:inline-block;border:0;border-radius:10px;padding:10px 18px;font:600 14px inherit;font-family:inherit;cursor:pointer;text-decoration:none;' +
+    'background:linear-gradient(135deg,#1f6fe5,#00b4e8);color:#fff}';
+  (document.head || document.documentElement).appendChild(stile);
+
+  function simulazioneRichiesta(gruppoVero) {
+    let g = null;
+    try { g = new URLSearchParams(location.search).get('pde_simula'); } catch (e) {}
+    return g && gruppoVero === 'gest' && ['team', 'agenti', 'editori', 'librai'].includes(g) ? g : null;
+  }
+
+  let ultimoToken = undefined, eccezioni = null;
+  async function caricaEccezioni(token) {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/hub_permessi?select=gruppo,valore&voce=eq.${encodeURIComponent(app)}`,
+        { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token } });
+      return r.ok ? await r.json() : [];
+    } catch (e) { return []; }
+  }
+
+  function popup(nome) {
+    if (document.getElementById('pde-accesso-no')) return;
+    const dentroHub = (() => { try { return window.parent !== window && typeof window.parent.goHome === 'function'; } catch (e) { return false; } })();
+    const d = document.createElement('div');
+    d.id = 'pde-accesso-no';
+    d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = '<div class="box"><div class="ico">🔒</div><h2>Non sei abilitato ad accedere a questa app</h2>' +
+      `<p>${nome ? nome + ' non è' : 'Questa app non è'} tra quelle abilitate per il tuo account. Se ti serve, chiedi ad Alberto, Elisa o Emidio.</p>` +
+      (dentroHub ? '<button type="button">Torna al PDE Hub</button>' : `<a href="${HUB}">Torna al PDE Hub</a>`) + '</div>';
+    const metti = () => { document.body.appendChild(d); };
+    document.body ? metti() : document.addEventListener('DOMContentLoaded', metti);
+    const b = d.querySelector('button');
+    if (b) b.addEventListener('click', () => { try { window.parent.goHome(); } catch (e) { location.href = HUB; } });
+  }
+  function togliPopup() { const d = document.getElementById('pde-accesso-no'); if (d) d.remove(); }
+
+  async function controlla() {
+    const sess = leggiSessione();
+    const token = sess && sess.access_token || null;
+    if (token === ultimoToken) return;
+    ultimoToken = token;
+    document.documentElement.classList.toggle('pde-sessione', !!(sess && sess.user && (sess.refresh_token || (sess.expires_at || 0) * 1000 > Date.now())));
+    if (!sess || !sess.user) { api.utente = api.gruppo = api.simula = null; api.abilitato = null; togliPopup(); return; }
+    const vero = gruppoDi(sess.user);
+    const simula = simulazioneRichiesta(vero);
+    const gruppo = simula || vero;
+    api.utente = sess.user; api.gruppo = gruppo; api.simula = simula;
+    if (!regola) { api.abilitato = true; return; }          // app non in elenco: nessun blocco
+    let ok = regola.gruppi.includes(gruppo);
+    if (gruppo === 'gest' && regola.soloPer && !simula) ok = regola.soloPer.includes(String(sess.user.email || '').toLowerCase());
+    if (gruppo !== 'gest') {                                 // eccezioni della matita (i gestori vedono sempre tutto)
+      eccezioni = await caricaEccezioni(token);
+      const e = eccezioni.find(x => x.gruppo === gruppo);
+      if (e) ok = e.valore === 'si';
+    }
+    api.abilitato = ok;
+    if (ok) togliPopup(); else popup(regola.nome);
+    try { document.dispatchEvent(new CustomEvent('pde-accesso', { detail: { gruppo, simula, abilitato: ok } })); } catch (e) {}
+  }
+
+  controlla();
+  // login fatto dentro l'app, uscita o cambio account in un'altra scheda: si ricontrolla
+  window.addEventListener('storage', e => { if (e.key === CHIAVE_SESSIONE) controlla(); });
+  setInterval(controlla, 2000);
+})();

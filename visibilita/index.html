@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../assets/pde-app-logo.css">
+<!-- regole di base condivise con le app (stesso file che usano per il controllo di accesso) -->
+<script src="../assets/pde-accesso.js" data-solo-regole></script>
 <script>try{if(localStorage.getItem('pde-hub-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
 <style>
 /* Chi vede cosa: per ogni gruppo di utenti (gestori, team, agenti, editori, librai) cosa vede nel PDE Hub e
@@ -305,6 +307,14 @@ const APPS = [
     { n: 'Chat con PDE', v: { librai: 'filtro' }, nota: { librai: 'Solo la propria conversazione' } },
   ]},
 ];
+
+// Una sola fonte di verità: per le card (k) la regola di base viene da assets/pde-accesso.js, lo stesso file
+// con cui le app decidono chi può entrare. Qui sopra restano solo le note e le voci che non sono card.
+// (editori e librai non usano il Hub: entrano direttamente in Publisher e Libra, quindi nelle righe del Hub non contano)
+if (window.PDE_ACCESSO) APPS[0].sez.forEach(s => {
+  const v = s.k && window.PDE_ACCESSO.predefiniti(s.k);
+  if (v) { delete v.editori; delete v.librai; s.v = v; }
+});
 
 const SIMBOLO = { si: '✓', filtro: '◐', opz: '+', no: '–' };
 const DICITURA = { si: 'Vede', filtro: 'Vede in parte', opz: 'Su abilitazione', no: 'Non vede' };
