@@ -1021,12 +1021,20 @@ async function rpc(nome, args){
 // Sellout = copie vendute in cassa da Arianna e Amazon, sommate, da Tableau Messaggerie (pde-analisi docs/sql/
 // 2026-12-03-sellout-app.sql, -sellout-titolo.sql, -sellout-riepilogo.sql), nel periodo e nelle stesse date dell'anno prima.
 // Dappertutto si chiama solo "Sellout": un clic sull'etichetta dice che sono dati Arianna + Amazon.
+// Totali e serie per giorno vengono dal riepilogo (veloci); il dettaglio per titolo (più pesante, ~3 s per un editore
+// grande su un anno) si carica solo quando serve, con caricaSoTitoli (Classifica titoli di Analisi dati).
 const selloutPeriodo = p => Promise.all([
   rpc('ed_sellout', { ...p, p_dal: PER.dal, p_al: PER.al }),
-  rpc('ed_sellout_titoli', { ...p, p_dal: PER.dal, p_al: PER.al }),
   rpc('ed_sellout_serie', { ...p, p_dal: PER.dal, p_al: PER.al }).catch(e => { console.warn('Sellout per giorno:', e.message); return null; })])
-  .then(([tot, tit, giorni]) => ({ ...tot, perEan: new Map((tit || []).map(x => [x.ean, x])), giorni }))
+  .then(([tot, giorni]) => ({ ...tot, perEan: null, giorni }))
   .catch(e => { console.warn('Sellout:', e.message); return null; });
+function caricaSoTitoli(){
+  const so = R.sellout;
+  if (!so || !so.dati_dal) return Promise.resolve(false);
+  return so.perEanPromessa ||= rpc('ed_sellout_titoli', { p_editore: ED.codice_editore, p_dal: PER.dal, p_al: PER.al })
+    .then(tit => { so.perEan = new Map((tit || []).map(x => [x.ean, x])); return true; })
+    .catch(e => { console.warn('Sellout per titolo:', e.message); so.perEanPromessa = null; return false; });
+}
 const piuAnno = d => (+d.slice(0, 4) + 1) + d.slice(4);
 // Sellout dell'editore per periodo del grafico (valore o copie come l'interruttore), quest'anno e anno prima; null senza dati
 function soSerie(){
@@ -1075,7 +1083,7 @@ function kpiSo(vendCopie){
   return `<div class="card kpi kpi-so" style="--k:var(--s3)"><div class="lab">${etiSo()}</div><div class="val">${ok ? fmtM(v) : '—'}</div><div class="foot">${foot}</div></div>`;
 }
 // Sell-out di un titolo (copie nel periodo e anno prima), null se non c'è il dato
-const soTit = ean => R.sellout && R.sellout.dati_dal ? (R.sellout.perEan.get(ean) || { copie: 0, copie1: 0 }) : null;
+const soTit = ean => R.sellout && R.sellout.dati_dal && R.sellout.perEan ? (R.sellout.perEan.get(ean) || { copie: 0, copie1: 0 }) : null;
 async function caricaEditore(codice){
   const p = { p_editore: codice };
   // il riepilogo vendite dell'editore si aggiorna con gli ultimi giorni importati dal portale (veloce se è già aggiornato)
@@ -1403,6 +1411,8 @@ S.analisi = {
       const q = e.target.value.toLowerCase().trim();
       $('#tb-tit').innerHTML = righeTitoli(q ? ord.filter(t => (t.titolo + ' ' + t.ean).toLowerCase().includes(q)).slice(0, 300) : ord.slice(0, 200), ord);
     });
+    // sellout per titolo: arriva dopo il resto della pagina, poi si ridisegnano le righe
+    caricaSoTitoli().then(ok => { const q = $('#q-tit'); if (ok && q && q.isConnected) q.dispatchEvent(new Event('input')); });
     $('#tb-tit').addEventListener('click', e => { const tr = e.target.closest('tr[data-ean]'); if (tr) apriSchedaTitolo(tr.dataset.ean); });
     $('#tb-tit').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-ean]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apriSchedaTitolo(tr.dataset.ean); } });
   },

@@ -449,7 +449,7 @@ const N = [
   {id:"a_ppsv", col:4, g:"Automazioni", label:"Import PPSVMAGG", sub:"GitHub Actions · mattino", who:[],
    desc:"importa-ppsvmagg.yml di PDE Analisi: import automatico dei giornalieri e archivio dei movimenti in Parquet (bucket msg-parquet)."},
   {id:"a_tabmens", col:4, g:"Automazioni", label:"Tableau e mensili", sub:"GitHub Actions · sera", who:[], st:"arriva",
-   desc:"tableau-mensili.yml di PDE Analisi: ogni sera scarica dall'SFTP il mensile PPSVMAFR di un mese finito (alla chiusura notturna sostituisce i giornalieri) e con Playwright il sell-out Arianna+Amazon da Tableau Cloud di Messaggerie (tabella msg_sellout_giorno, solo copie diverse da zero, letta da PDE Analisi e Publisher Edition)."},
+   desc:"tableau-mensili.yml di PDE Analisi: ogni sera scarica dall'SFTP il mensile PPSVMAFR di un mese finito (alla chiusura notturna sostituisce i giornalieri) e con Playwright il sell-out Arianna+Amazon da Tableau Cloud di Messaggerie (tabella msg_sellout_giorno, solo copie diverse da zero, più il riepilogo per giorno ed editore msg_sellout_editore_giorno, ricalcolato da solo e ogni domenica da pg_cron). Nelle app si chiama \"Sellout\": indicatore, linea nei grafici e colonna dei titoli in PDE Analisi e Publisher Edition."},
   {id:"a_gfk", col:4, g:"Automazioni", label:"Import GfK", sub:"GitHub Actions · giovedì", who:[],
    desc:"gfk-import.yml di QDM: ogni giovedì dalle 8 scarica con Playwright i 6 report della settimana da GfK Book Insights, li elabora con qdm-core.js e li scrive in QDM. Riprova ogni ora finché GfK non pubblica."},
   {id:"a_storico", col:4, g:"Automazioni", label:"Storico serale", sub:"attività Windows", who:[],
