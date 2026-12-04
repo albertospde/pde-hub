@@ -1389,11 +1389,18 @@ S.analisi = {
         <div class="card"><h3>Novità, rifornimenti da novità e rifornimenti</h3><p class="h-sub">Venduto per ${PER.granaNome}, ${unitaM()}</p><div class="ch sm"><canvas id="c-tipom"></canvas></div></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>Classifica titoli</h3><p class="h-sub">${num(ord.length)} titoli movimentati, ordinati per venduto ${unitaM()} · ${PER.etichetta}</p></div>
-          <div class="dx"><input type="search" id="q-tit" placeholder="Cerca titolo o EAN"></div></div>
+        <div class="card-head"><div><h3>Classifica titoli</h3><p class="h-sub" id="tit-sub">${num(ord.length)} titoli movimentati, ordinati per venduto ${unitaM()} · ${PER.etichetta}</p></div>
+          <div class="dx">
+            <select id="f-tit-vista" aria-label="Quali titoli">
+              <option value="mov">Titoli con sell-in</option>
+              <option value="so">Titoli con sellout</option>
+              <option value="soli">Sellout senza fornito nel periodo</option>
+              <option value="tutti">Tutti i titoli</option></select>
+            <select id="f-tit-ord" aria-label="Ordina"><option value="venduto">Ordina per venduto</option><option value="so">Ordina per sellout</option></select>
+            <input type="search" id="q-tit" placeholder="Cerca titolo o EAN"></div></div>
         <div class="tw scroll"><table class="tbl"><thead><tr><th>#</th><th>Titolo</th><th>Genere</th><th>Uscita</th><th class="r">Copie vendute</th><th class="r">Valore venduto</th><th class="r">vs ${Y - 1}</th><th class="r">Resa</th><th class="r th-so">${etiSo()}</th></tr></thead>
         <tbody id="tb-tit">${righeTitoli(ord.slice(0, 200), ord)}</tbody></table></div>
-        <p class="note">Sono mostrati i primi 200: la ricerca trova tutti i titoli. Clic su un titolo per la sua scheda.${R.sellout && R.sellout.dati_dal ? ` Sellout: copie vendute in cassa nel periodo (clic su "Sellout" per la fonte).` : ''}</p>
+        <p class="note">Sono mostrati i primi 200: la ricerca trova tutti i titoli. Clic su un titolo per la sua scheda.${R.sellout && R.sellout.dati_dal ? ` Sellout: copie vendute in cassa nel periodo, per tutti i titoli dell'editore, anche quelli senza fornito nel periodo (clic su "Sellout" per la fonte).` : ''}</p>
       </div>`;
   },
   init(){
@@ -1407,16 +1414,52 @@ S.analisi = {
       options: { ...lineOpts({ callback: x => x + '%' }, { callbacks: { label: c => ` ${c.dataset.label}: ${fDec.format(c.parsed.y)}% del fornito è tornato in resa` } }) } });
     mk('c-tipom', { type: 'bar', data: { labels: PER.labels, datasets: Object.keys(TIPI).map((k, i) => barre(TIPI[k], serieP(V.filter(v => v.tipo === k), false, fM), s[i], { stack: 't' })) },
       options: { interaction: { mode: 'index', intersect: false }, scales: { y: { stacked: true, ticks: tickM() }, x: { stacked: true, grid: { display: false } } }, plugins: { tooltip: ttM(), legend: { position: 'top', align: 'end' } } } });
-    $('#q-tit').addEventListener('input', e => {
-      const q = e.target.value.toLowerCase().trim();
-      $('#tb-tit').innerHTML = righeTitoli(q ? ord.filter(t => (t.titolo + ' ' + t.ean).toLowerCase().includes(q)).slice(0, 300) : ord.slice(0, 200), ord);
-    });
+    const vSel = $('#f-tit-vista'), oSel = $('#f-tit-ord');
+    vSel.value = STATO.titVista || 'mov'; oSel.value = STATO.titOrd || 'venduto';
+    const disegna = () => {
+      STATO.titVista = vSel.value; STATO.titOrd = oSel.value;
+      const q = $('#q-tit').value.toLowerCase().trim(), so = R.sellout && R.sellout.perEan;
+      if (!so && (vSel.value !== 'mov' || oSel.value === 'so')) {
+        $('#tb-tit').innerHTML = `<tr><td colspan="9" class="empty">${R.sellout && R.sellout.dati_dal ? 'Caricamento del sellout per titolo…' : 'Sellout non disponibile'}</td></tr>`; return;
+      }
+      const { lista, nomeVista } = titoliClassifica(ord, vSel.value, oSel.value);
+      const L = q ? lista.filter(t => (t.titolo + ' ' + t.ean).toLowerCase().includes(q)) : lista;
+      $('#tit-sub').textContent = `${num(lista.length)} ${nomeVista}, ordinati per ${oSel.value === 'so' ? 'sellout in copie' : 'venduto ' + unitaM()} · ${PER.etichetta}`;
+      $('#tb-tit').innerHTML = righeTitoli(L.slice(0, q ? 300 : 200), lista);
+    };
+    $('#q-tit').addEventListener('input', disegna);
+    vSel.addEventListener('change', disegna); oSel.addEventListener('change', disegna);
+    disegna();
     // sellout per titolo: arriva dopo il resto della pagina, poi si ridisegnano le righe
-    caricaSoTitoli().then(ok => { const q = $('#q-tit'); if (ok && q && q.isConnected) q.dispatchEvent(new Event('input')); });
+    caricaSoTitoli().then(ok => { if (ok && vSel.isConnected) disegna(); });
     $('#tb-tit').addEventListener('click', e => { const tr = e.target.closest('tr[data-ean]'); if (tr) apriSchedaTitolo(tr.dataset.ean); });
     $('#tb-tit').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-ean]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apriSchedaTitolo(tr.dataset.ean); } });
   },
 };
+// Titoli per la Classifica: quelli movimentati (sell-in) più quelli con sellout ma senza fornito nel periodo,
+// che non sono nel riepilogo vendite: per loro nome e prezzo arrivano da ed_sellout_titoli (se li dà) o resta l'EAN.
+const soCopie = t => { const x = soTit(t.ean); return x ? +x.copie : 0; };
+function titoliSoloSellout(ord){
+  const so = R.sellout && R.sellout.perEan; if (!so) return [];
+  const inOrd = new Set(ord.map(t => t.ean));
+  R.soExtra = new Map();
+  [...so.values()].filter(x => !inOrd.has(x.ean) && (+x.copie || +x.copie1)).forEach(x => {
+    const base = R.titoliMap.get(x.ean);
+    R.soExtra.set(x.ean, base ? { ...base, soloSo: true } : { ean: x.ean, titolo: x.titolo || 'Titolo ' + x.ean, autore: x.autore || '', prezzo: x.prezzo || null,
+      collana: x.collana || '', uscita: x.uscita || null, novita: false, cf: 0, cr: 0, lf: 0, lr: 0, cf1: 0, cr1: 0, lf1: 0, lr1: 0, soloSo: true });
+  });
+  return [...R.soExtra.values()];
+}
+function titoliClassifica(ord, vista, ordine){
+  const extra = titoliSoloSellout(ord);
+  let lista, nomeVista;
+  if (vista === 'so') { lista = ord.concat(extra).filter(t => soCopie(t) > 0); nomeVista = 'titoli con sellout nel periodo'; }
+  else if (vista === 'soli') { lista = extra.filter(t => soCopie(t) > 0); nomeVista = 'titoli con sellout ma senza fornito nel periodo'; }
+  else if (vista === 'tutti') { lista = ord.concat(extra); nomeVista = 'titoli, con sell-in o sellout'; }
+  else { lista = ord.slice(); nomeVista = 'titoli movimentati'; }
+  lista.sort(ordine === 'so' ? (a, b) => soCopie(b) - soCopie(a) || tM(b) - tM(a) : (a, b) => tM(b) - tM(a) || soCopie(b) - soCopie(a));
+  return { lista, nomeVista };
+}
 function righeTitoli(L, ordine){
   if (!L.length) return '<tr><td colspan="9" class="empty">Nessun titolo trovato</td></tr>';
   const pos = new Map(ordine.map((t, i) => [t.ean, i + 1]));
@@ -1424,8 +1467,9 @@ function righeTitoli(L, ordine){
     const f = tM(t), f1 = tM1(t), so = soTit(t.ean);
     const soCella = !so ? '—' : so.copie || so.copie1 ? `${num(+so.copie)}${+so.copie1 ? `<div class="small">${delta(+so.copie, +so.copie1)}</div>` : ''}` : '<span class="muted">0</span>';
     return `<tr class="riga-tit" data-ean="${esc(t.ean)}" tabindex="0" title="Apri la scheda del titolo"><td class="muted">${pos.get(t.ean)}</td><td><div class="con-cop">${cop(t.ean)}<div><div class="t-tit">${esc(titleCase(t.titolo))}</div><div class="t-sub">EAN ${esc(t.ean)}${t.collana ? ' · ' + esc(nomeCollana(t.collana)) : ''}${t.novita ? ' · <span class="pill info">Rifornimento da novità</span>' : ''}</div></div></div></td>
-      <td class="small">${esc(genereDi(t.ean) || '—')}</td><td class="small">${t.uscita ? fData(pd(t.uscita)) : '—'}</td><td class="r">${num(t.cf - t.cr)}</td><td class="r">${eur(t.lf - t.lr)}</td>
-      <td class="r">${f1 > 0 ? delta(f, f1) : '<span class="pill mut">nuovo</span>'}</td><td class="r">${t.cf ? pct(t.cr / t.cf) : '—'}</td><td class="r td-so">${soCella}</td></tr>`;
+      <td class="small">${esc(genereDi(t.ean) || '—')}</td><td class="small">${t.uscita ? fData(pd(t.uscita)) : '—'}</td>${t.soloSo
+        ? '<td class="r muted">—</td><td class="r muted">—</td><td class="r"><span class="pill mut">senza fornito</span></td><td class="r">—</td>'
+        : `<td class="r">${num(t.cf - t.cr)}</td><td class="r">${eur(t.lf - t.lr)}</td><td class="r">${f1 > 0 ? delta(f, f1) : '<span class="pill mut">nuovo</span>'}</td><td class="r">${t.cf ? pct(t.cr / t.cf) : '—'}</td>`}<td class="r td-so">${soCella}</td></tr>`;
   }).join('');
 }
 
@@ -1433,7 +1477,7 @@ function righeTitoli(L, ordine){
    (sommati, da Tableau Messaggerie) per giorno, settimana o mese come il periodo, a confronto con le stesse date
    dell'anno prima. Il riepilogo vendite non ha il sell-in del titolo per periodo: nel grafico c'è solo il sell-out. */
 async function apriSchedaTitolo(ean){
-  const t = R.titoliMap.get(ean); if (!t) return;
+  const t = (R.soExtra && R.soExtra.get(ean)) || R.titoliMap.get(ean); if (!t) return;
   const m = document.createElement('div'); m.className = 'modale';
   m.innerHTML = `<div class="card modale-box" role="dialog" aria-label="Scheda del titolo" style="width:min(760px,100%)">
     <div class="card-head" style="margin:0 0 12px"><div class="con-cop">${cop(ean)}<div><h3 style="margin:0">${esc(titleCase(t.titolo))}</h3>
