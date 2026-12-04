@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Montserrat:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- kit di accesso del PDE Hub: con la sessione del Hub il login non compare; popup se il gruppo non può usare l'app -->
+<script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js" data-login="#login"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>try { const t = localStorage.getItem('pde-editori-tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
@@ -250,6 +252,16 @@
   .giro-ap:hover{background:var(--card-2)} .giro-ap .row{display:flex;align-items:center;gap:8px;margin:0 0 6px}
   .giro-ap .dx-n{margin-left:auto;font-weight:800;font-size:16px} .giro-ap .bar-in{margin-bottom:6px}
   .ga-top{margin-top:3px}
+  /* Sellout (dati Arianna + Amazon) in evidenza: indicatore e colonna in verde, etichetta cliccabile */
+  .kpi.kpi-so{background:color-mix(in srgb, var(--s3) 10%, var(--card));border-color:color-mix(in srgb, var(--s3) 45%, var(--border))}
+  .kpi.kpi-so .lab{color:var(--s3)}
+  .tbl th.th-so,.tbl td.td-so{background:color-mix(in srgb, var(--s3) 9%, transparent)}
+  .tbl th.th-so{color:var(--s3)} .tbl td.td-so{font-weight:700}
+  .so-info{cursor:pointer;border-bottom:1px dotted currentColor}
+  .so-info:focus-visible{outline:2px solid var(--s3);outline-offset:2px;border-radius:2px}
+  .so-pop{position:fixed;z-index:200;max-width:290px;background:var(--card);color:var(--text);border:1px solid color-mix(in srgb, var(--s3) 50%, var(--border));
+    border-left:4px solid var(--s3);border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.45;font-weight:400;text-transform:none;letter-spacing:0;box-shadow:0 10px 28px -10px rgba(0,0,0,.4)}
+  .so-pop b{color:var(--s3)}
   .so-griglia{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
   .so-griglia > div + div{border-left:1px dashed var(--border);padding-left:14px}
   .so-per{font-size:12px;color:var(--text-dim);font-weight:600}
@@ -844,12 +856,13 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 // Per ora l'app è visibile solo a questi utenti PDE (come la card nel Hub: data-solo-per).
 // Gli editori entrano con l'email registrata in ed_accessi e vedono solo il proprio editore.
-const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it'];
+const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
 let SESS = null;   // risposta di ed_sessione()
 let ED = null;     // editore scelto { codice_editore, nome }
 let R = null;      // dati reali dell'editore
 let PER = null;    // periodi di confronto
-const ADMIN = () => !!(SESS && SESS.admin);
+const VEDI_EDITORE = () => !!(window.PDE_ACCESSO && window.PDE_ACCESSO.simula === 'editori');
+const ADMIN = () => !!(SESS && SESS.admin) && !VEDI_EDITORE();
 
 const pd = s => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1); };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1005,12 +1018,62 @@ async function rpc(nome, args){
   if (error) throw new Error(error.message);
   return data;
 }
-// Sell-out in cassa Arianna + Amazon (sommati, da Tableau Messaggerie: pde-analisi docs/sql/2026-12-03-sellout-app.sql)
-// nel periodo e nelle stesse date dell'anno prima. Se non risponde la card mostra "—".
+// Sellout = copie vendute in cassa da Arianna e Amazon, sommate, da Tableau Messaggerie (pde-analisi docs/sql/
+// 2026-12-03-sellout-app.sql, -sellout-titolo.sql, -sellout-riepilogo.sql), nel periodo e nelle stesse date dell'anno prima.
+// Dappertutto si chiama solo "Sellout": un clic sull'etichetta dice che sono dati Arianna + Amazon.
 const selloutPeriodo = p => Promise.all([
   rpc('ed_sellout', { ...p, p_dal: PER.dal, p_al: PER.al }),
-  rpc('ed_sellout_titoli', { ...p, p_dal: PER.dal, p_al: PER.al })]).then(([tot, tit]) => ({ ...tot, perEan: new Map((tit || []).map(x => [x.ean, x])) }))
-  .catch(e => { console.warn('Sell-out Arianna + Amazon:', e.message); return null; });
+  rpc('ed_sellout_titoli', { ...p, p_dal: PER.dal, p_al: PER.al }),
+  rpc('ed_sellout_serie', { ...p, p_dal: PER.dal, p_al: PER.al }).catch(e => { console.warn('Sellout per giorno:', e.message); return null; })])
+  .then(([tot, tit, giorni]) => ({ ...tot, perEan: new Map((tit || []).map(x => [x.ean, x])), giorni }))
+  .catch(e => { console.warn('Sellout:', e.message); return null; });
+const piuAnno = d => (+d.slice(0, 4) + 1) + d.slice(4);
+// Sellout dell'editore per periodo del grafico (valore o copie come l'interruttore), quest'anno e anno prima; null senza dati
+function soSerie(){
+  const g = R.sellout && R.sellout.dati_dal && R.sellout.giorni;
+  if (!g || !g.length) return null;
+  const pos = new Map(PER.chiavi.map((k, i) => [k, i]));
+  const s = PER.chiavi.map(() => 0), s1 = PER.chiavi.map(() => 0);
+  g.forEach(x => { const i = pos.get(chiaveDi(x.prima ? piuAnno(x.data) : x.data)); if (i != null) (x.prima ? s1 : s)[i] += VAL() ? +x.valore : +x.copie; });
+  // i periodi prima dell'inizio dei dati e dopo l'ultimo giorno caricato restano vuoti, non a zero
+  const dal = R.sellout.dati_dal, al = R.sellout.dati_al;
+  return { s: s.map((v, i) => PER.chiavi[i] < chiaveDi(dal) || PER.chiavi[i] > al ? null : v), s1 };
+}
+// Linee del sellout da aggiungere a un grafico per periodo: quest'anno pieno, l'anno prima tratteggiato
+function datiSo(s){
+  const x = soSerie(); if (!x) return [];
+  return [linea(`Sellout ${PER.Y}`, x.s, s[2], { borderWidth: 3, pointRadius: 3, spanGaps: false }),
+    linea(`Sellout ${PER.Y - 1}`, x.s1.map(v => v || null), s[2] + '99', { borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, spanGaps: true })];
+}
+const etiSo = (testo = 'Sellout') => `<span class="so-info" role="button" tabindex="0" title="Dati Arianna + Amazon">${testo}</span>`;
+function mostraSoInfo(el){
+  document.querySelector('.so-pop')?.remove();
+  const so = R.sellout, p = document.createElement('div');
+  p.className = 'so-pop'; p.setAttribute('role', 'tooltip');
+  p.innerHTML = '<b>Dati Arianna + Amazon</b><br>Copie vendute in cassa da Arianna e Amazon, sommate (Tableau Messaggerie). Il valore è a prezzo di copertina.'
+    + (so && so.dati_dal ? `<br>Dati dal ${fData(pd(so.dati_dal))} al ${fData(pd(so.dati_al))}.` : '');
+  document.body.appendChild(p);
+  const r = el.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+  p.style.top = (r.bottom + 6 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 6 : r.bottom + 6) + 'px';
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('.so-info');
+  if (el) { e.stopPropagation(); e.preventDefault(); mostraSoInfo(el); } else document.querySelector('.so-pop')?.remove();
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelector('.so-pop')?.remove();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.so-info')) { e.preventDefault(); e.stopPropagation(); mostraSoInfo(e.target); }
+}, true);
+addEventListener('scroll', () => document.querySelector('.so-pop')?.remove(), true);
+// Indicatore Sellout (valore o copie come l'interruttore), con la variazione sull'anno prima e il peso sul venduto in copie
+function kpiSo(vendCopie){
+  const so = R.sellout;
+  const ok = so && so.dati_dal, v = ok ? (VAL() ? +so.valore : +so.copie) : 0, v1 = ok ? (VAL() ? +so.valore1 : +so.copie1) : 0;
+  const foot = !ok ? '<span>dati non disponibili</span>'
+    : `${v1 ? delta(v, v1) : ''} <span>${VAL() ? num(+so.copie) + ' copie' : eurK(+so.valore)}${vendCopie > 0 ? ` · ${pct(+so.copie / vendCopie)} del venduto` : ''}</span>`;
+  return `<div class="card kpi kpi-so" style="--k:var(--s3)"><div class="lab">${etiSo()}</div><div class="val">${ok ? fmtM(v) : '—'}</div><div class="foot">${foot}</div></div>`;
+}
 // Sell-out di un titolo (copie nel periodo e anno prima), null se non c'è il dato
 const soTit = ean => R.sellout && R.sellout.dati_dal ? (R.sellout.perEan.get(ean) || { copie: 0, copie1: 0 }) : null;
 async function caricaEditore(codice){
@@ -1227,10 +1290,11 @@ S.dashboard = {
         ${kpi('Venduto', fmtM(f), `${delta(f, f1)} <span>fornito meno reso</span>`, '--s3')}
         ${kpi('Resa', pct(rp), `${delta(rp, rp1, true)} <span>reso sul fornito</span>`, '--s7')}
         ${kpi('Sconto medio', pct(sc), `<span>era ${pct(sc1)} nel ${Y - 1}</span>`, '--s4')}
+        ${kpiSo(cf - cr)}
       </div>
       <div class="grid g2">
         <div>
-          <div class="card" style="margin-bottom:16px"><h3>Andamento del venduto</h3><p class="h-sub">Per ${PER.granaNome}, ${unitaM()}, a confronto con le stesse date del ${Y - 1}</p><div class="ch lg"><canvas id="c-trend"></canvas></div></div>
+          <div class="card" style="margin-bottom:16px"><h3>Andamento del venduto${soSerie() ? ` e del ${etiSo('sellout')}` : ''}</h3><p class="h-sub">Per ${PER.granaNome}, ${unitaM()}, a confronto con le stesse date del ${Y - 1}</p><div class="ch lg"><canvas id="c-trend"></canvas></div></div>
           <button type="button" class="card sintesi-apri" id="b-sintesi" aria-haspopup="dialog">
             <span class="si-ico">💡</span>
             <span class="si-txt"><b>In sintesi: ${li.length} cose da sapere sul periodo</b><span>${li[0].replace(/<[^>]+>/g, '')}</span></span>
@@ -1249,8 +1313,7 @@ S.dashboard = {
               <div><div class="so-per">Da inizio anno${w ? ` · sett. ${w.da}–${w.a}` : ''}</div><div class="val">${T.length ? eurK(sum(T.map(r => +r.value))) : '—'}</div><div class="so-cop">${T.length ? num(sum(T.map(r => +r.units))) + ' copie' : ''}</div><div class="small muted">${num(T.length)} titoli in classifica</div></div>
               <div><div class="so-per">Ultima settimana${ww ? ` · sett. ${ww.a}` : ''}</div><div class="val">${W.length ? eurK(sum(W.map(r => +r.value))) : '—'}</div><div class="so-cop">${W.length ? num(sum(W.map(r => +r.units))) + ' copie' : ''}</div><div class="small muted">${num(W.length)} titoli in classifica${W.length ? ` · migliore ${Math.min(...W.map(r => r.rank_pos))}º` : ''}</div></div>
             </div>
-            ${(so => `<div class="sellout-fonti"><span>Arianna + Amazon</span><b>${!so || !so.dati_dal ? '—' : `${eurK(+so.valore)} · ${num(+so.copie)} copie${+so.copie1 ? ` · ${pctS(varr(+so.copie, +so.copie1))} sul ${Y - 1}` : ''}`}</b></div>
-            <div class="small muted" style="margin-top:4px">${so && so.dati_dal ? `In cassa nel periodo, sommati (Tableau Messaggerie), a prezzo di copertina · dati dal ${fData(pd(so.dati_dal))} al ${fData(pd(so.dati_al))}` : 'Sell-out in cassa Arianna + Amazon: dati non ancora disponibili'}</div>`)(R.sellout)}</div>
+            </div>
           <div class="card"><h3>Top 10 titoli per sell-out</h3><p class="h-sub">Da inizio anno, ${VAL() ? 'valore' : 'copie'} in cassa (GfK)</p>
             ${top10.length ? `<ol class="top10">${top10.map(r => `<li><span class="pos">${r.rank_pos}º</span>${cop(r.ean)}<span class="tt"><b>${esc(titleCase(r.title))}</b><span class="small muted">${esc(titleCase(r.author || ''))}</span></span><span class="num t-tit">${fmtM(gM(r))}</span></li>`).join('')}</ol>`
               : '<div class="empty">Nessun titolo dell\'editore nelle classifiche GfK</div>'}</div>
@@ -1275,6 +1338,7 @@ S.dashboard = {
     mk('c-trend', { type: PER.chiavi.length > 1 ? 'line' : 'bar', data: { labels: PER.labels, datasets: [
       linea(String(PER.Y), s0, s[0], { fill: { target: 'origin', above: s[0] + '14' }, pointRadius: 3 }),
       linea(String(PER.Y - 1), s1, css('--prev'), { borderDash: [5, 4] }),
+      ...datiSo(s),
     ] }, options: lineOpts(tickM(), ttM()) });
     const g = gen.rilevati ? gen.righe : collaneAgg();
     let top = g.filter(x => x.f > 0).slice(0, 6);
@@ -1306,9 +1370,10 @@ S.analisi = {
         ${kpi('Sconto medio', pct(scA), `${scA1 ? delta(scA, scA1, true) : ''} <span>era ${pct(scA1)} nel ${Y - 1}</span>`, '--s8')}
         ${kpi('Peso delle novità', pct(tot ? nov / tot : 0), '<span>lanci sul venduto</span>', '--s7')}
         ${kpi('Titoli movimentati', num(L.filter(t => t.cf > 0).length), '<span>con forniture nel periodo</span>', '--s4')}
+        ${kpiSo(cf - cr)}
       </div>
       <div class="grid g2">
-        <div class="card"><h3>Fornito e reso</h3><p class="h-sub">${VAL() ? 'Valore' : 'Copie'} per ${PER.granaNome}</p><div class="ch"><canvas id="c-vr"></canvas></div></div>
+        <div class="card"><h3>Fornito e reso${soSerie() ? ` con il ${etiSo('sellout')}` : ''}</h3><p class="h-sub">${VAL() ? 'Valore' : 'Copie'} per ${PER.granaNome}</p><div class="ch"><canvas id="c-vr"></canvas></div></div>
         <div class="card"><h3>I 10 titoli più venduti</h3><p class="h-sub">Venduto ${unitaM()}</p><div class="ch"><canvas id="c-top"></canvas></div></div>
       </div>
       <div class="grid g2e">
@@ -1318,14 +1383,14 @@ S.analisi = {
       <div class="card">
         <div class="card-head"><div><h3>Classifica titoli</h3><p class="h-sub">${num(ord.length)} titoli movimentati, ordinati per venduto ${unitaM()} · ${PER.etichetta}</p></div>
           <div class="dx"><input type="search" id="q-tit" placeholder="Cerca titolo o EAN"></div></div>
-        <div class="tw scroll"><table class="tbl"><thead><tr><th>#</th><th>Titolo</th><th>Genere</th><th>Uscita</th><th class="r">Copie vendute</th><th class="r">Valore venduto</th><th class="r">vs ${Y - 1}</th><th class="r">Resa</th><th class="r" title="Copie vendute in cassa da Arianna e Amazon (sommate) nel periodo, da Tableau Messaggerie">Sell-out Arianna + Amazon</th></tr></thead>
+        <div class="tw scroll"><table class="tbl"><thead><tr><th>#</th><th>Titolo</th><th>Genere</th><th>Uscita</th><th class="r">Copie vendute</th><th class="r">Valore venduto</th><th class="r">vs ${Y - 1}</th><th class="r">Resa</th><th class="r th-so">${etiSo()}</th></tr></thead>
         <tbody id="tb-tit">${righeTitoli(ord.slice(0, 200), ord)}</tbody></table></div>
-        <p class="note">Sono mostrati i primi 200: la ricerca trova tutti i titoli. Clic su un titolo per la sua scheda.${R.sellout && R.sellout.dati_dal ? ` Sell-out Arianna + Amazon: copie in cassa, dati dal ${fData(pd(R.sellout.dati_dal))} al ${fData(pd(R.sellout.dati_al))}.` : ''}</p>
+        <p class="note">Sono mostrati i primi 200: la ricerca trova tutti i titoli. Clic su un titolo per la sua scheda.${R.sellout && R.sellout.dati_dal ? ` Sellout: copie vendute in cassa nel periodo (clic su "Sellout" per la fonte).` : ''}</p>
       </div>`;
   },
   init(){
     const { V, ord } = this._d, s = SER(), Y = PER.Y;
-    mk('c-vr', { type: 'bar', data: { labels: PER.labels, datasets: [barre('Fornito', serieP(V, false, fMF), s[0]), barre('Reso', serieP(V, false, fMR), s[1])] }, options: lineOpts(tickM(), ttM()) });
+    mk('c-vr', { type: 'bar', data: { labels: PER.labels, datasets: [barre('Fornito', serieP(V, false, fMF), s[0]), barre('Reso', serieP(V, false, fMR), s[1]), ...datiSo(s).slice(0, 1).map(d => ({ ...d, type: 'line' }))] }, options: lineOpts(tickM(), ttM()) });
     const top = ord.slice(0, 10);
     mk('c-top', { type: 'bar', data: { labels: top.map(t => { const x = titleCase(t.titolo); return x.length > 28 ? x.slice(0, 27) + '…' : x; }), datasets: [barre('Venduto', top.map(tM), s[0], { maxBarThickness: 16 })] },
       options: { indexAxis: 'y', scales: { x: { ticks: tickM() }, y: { grid: { display: false }, ticks: { autoSkip: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => titleCase(top[i[0].dataIndex].titolo), label: c => ` ${fmtMF(c.parsed.x)}` } } } } });
@@ -1350,7 +1415,7 @@ function righeTitoli(L, ordine){
     const soCella = !so ? '—' : so.copie || so.copie1 ? `${num(+so.copie)}${+so.copie1 ? `<div class="small">${delta(+so.copie, +so.copie1)}</div>` : ''}` : '<span class="muted">0</span>';
     return `<tr class="riga-tit" data-ean="${esc(t.ean)}" tabindex="0" title="Apri la scheda del titolo"><td class="muted">${pos.get(t.ean)}</td><td><div class="con-cop">${cop(t.ean)}<div><div class="t-tit">${esc(titleCase(t.titolo))}</div><div class="t-sub">EAN ${esc(t.ean)}${t.collana ? ' · ' + esc(nomeCollana(t.collana)) : ''}${t.novita ? ' · <span class="pill info">Rifornimento da novità</span>' : ''}</div></div></div></td>
       <td class="small">${esc(genereDi(t.ean) || '—')}</td><td class="small">${t.uscita ? fData(pd(t.uscita)) : '—'}</td><td class="r">${num(t.cf - t.cr)}</td><td class="r">${eur(t.lf - t.lr)}</td>
-      <td class="r">${f1 > 0 ? delta(f, f1) : '<span class="pill mut">nuovo</span>'}</td><td class="r">${t.cf ? pct(t.cr / t.cf) : '—'}</td><td class="r">${soCella}</td></tr>`;
+      <td class="r">${f1 > 0 ? delta(f, f1) : '<span class="pill mut">nuovo</span>'}</td><td class="r">${t.cf ? pct(t.cr / t.cf) : '—'}</td><td class="r td-so">${soCella}</td></tr>`;
   }).join('');
 }
 
@@ -1376,7 +1441,6 @@ async function apriSchedaTitolo(ean){
   catch (e) { console.warn('Sell-out del titolo:', e.message); giorni = null; }
   if (!m.isConnected) return;
   // giorni dell'anno prima portati sulla stessa data di quest'anno, poi nel periodo del grafico
-  const piuAnno = d => (+d.slice(0, 4) + 1) + d.slice(4);
   const pos = new Map(PER.chiavi.map((k, i) => [k, i]));
   const so = PER.chiavi.map(() => 0), so1 = PER.chiavi.map(() => 0);
   (giorni || []).forEach(g => { const i = pos.get(chiaveDi(g.prima ? piuAnno(g.data) : g.data)); if (i != null) (g.prima ? so1 : so)[i] += +g.copie; });
@@ -1385,15 +1449,15 @@ async function apriSchedaTitolo(ean){
   m.querySelector('#st-corpo').innerHTML = `
     <div class="grid g-kpi" style="margin-bottom:14px">
       ${kpi('Venduto (sell-in)', num(vend) + ' copie', `${vend1 ? delta(vend, vend1) : ''} <span>fornito meno reso · ${eur(t.lf - t.lr)}</span>`, '--s1')}
-      ${kpi('Sell-out Arianna + Amazon', giorni == null || !cop0 ? '—' : num(tot) + ' copie', giorni == null || !cop0 ? '<span>dati non disponibili</span>' : `${tot1 ? delta(tot, tot1) : ''} <span>${t.prezzo ? eur(tot * t.prezzo) + ' a prezzo di copertina' : 'in cassa'}</span>`, '--s3')}
-      ${kpi('Sell-out sul sell-in', vend > 0 && giorni && cop0 ? pct(tot / vend) : '—', '<span>copie in cassa ÷ copie vendute</span>', '--s7')}
+      ${kpi(etiSo(), giorni == null || !cop0 ? '—' : num(tot) + ' copie', giorni == null || !cop0 ? '<span>dati non disponibili</span>' : `${tot1 ? delta(tot, tot1) : ''} <span>${t.prezzo ? eur(tot * t.prezzo) + ' a prezzo di copertina' : 'in cassa'}</span>`, '--s3')}
+      ${kpi('Sellout sul sell-in', vend > 0 && giorni && cop0 ? pct(tot / vend) : '—', '<span>copie in cassa ÷ copie vendute</span>', '--s7')}
     </div>
     <div class="ch"><canvas id="c-st"></canvas></div>
-    <p class="note">${PER.etichetta}, per ${PER.granaNome}. Sell-out: copie vendute in cassa da Arianna e Amazon, sommate (Tableau Messaggerie)${cop0 ? `, dati dal ${fData(pd(R.sellout.dati_dal))} al ${fData(pd(R.sellout.dati_al))}` : ''}. Il venduto è per tutto il periodo, anche prima di quella data.</p>`;
+    <p class="note">${PER.etichetta}, per ${PER.granaNome}. ${etiSo()}: copie vendute in cassa${cop0 ? `, dati dal ${fData(pd(R.sellout.dati_dal))} al ${fData(pd(R.sellout.dati_al))}` : ''}. Il venduto è per tutto il periodo, anche prima di quella data.</p>`;
   const s = SER();
   grafico = new Chart(m.querySelector('#c-st'), { type: 'bar', data: { labels: PER.labels, datasets: [
-      barre(`Sell-out ${Y}`, so, s[2]),
-      linea(`Sell-out ${Y - 1}`, so1.map(x => x || null), css('--prev'), { borderDash: [5, 4], spanGaps: true })] },
+      barre(`Sellout ${Y}`, so, s[2]),
+      linea(`Sellout ${Y - 1}`, so1.map(x => x || null), css('--prev'), { borderDash: [5, 4], spanGaps: true })] },
     options: lineOpts(tickNum, ttNum) });
 }
 
@@ -3295,10 +3359,12 @@ async function render(){
 }
 
 function mostraLogin(msg){
+  document.documentElement.classList.remove('pde-sessione');
   $('#app').hidden = true; $('#login').hidden = false;
   $('#login-err').textContent = msg || '';
 }
 function bloccato(msg){
+  document.documentElement.classList.remove('pde-sessione');
   $('#app').hidden = true; $('#login').hidden = false;
   $('#f-login').innerHTML = `<div class="login-logo">${LOGO_BU}</div><h2>Accesso non autorizzato</h2>
     <p class="muted">${esc(msg)}</p><button class="btn pri" type="button" id="b-esci2">Esci</button>`;
@@ -3360,6 +3426,10 @@ async function entra(){
     s.innerHTML = L.map(e => `<option value="${esc(e.codice_editore)}">${esc(e.nome)}</option>`).join('');
     s.value = ED.codice_editore;
     $('#sel-editore').hidden = false;
+    if (VEDI_EDITORE()) {
+      $('#sel-editore .dd-label').textContent = 'Editore da simulare';
+      $('.editore-box .lab').textContent = 'Vedi come editore';
+    }
   } else if (SESS.editore && !SESS.admin){
     ED = SESS.editore;
   } else {
@@ -3443,6 +3513,8 @@ async function avvio(){
     apriEditore();
   });
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  let simVista = VEDI_EDITORE();   // il kit manda l'evento anche quando rinnova la sessione: si ridisegna solo se cambia la vista
+  document.addEventListener('pde-accesso', () => { if (VEDI_EDITORE() !== simVista) { simVista = VEDI_EDITORE(); if (R) { mostraLogo(); render(); } } });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   const { data: { session } } = await sb.auth.getSession();
   if (session) entra(); else mostraLogin();

@@ -352,7 +352,7 @@ const N = [
    tab:["msg_movimenti","msg_titoli","msg_importazioni","msg_sellout_giorno","sftp_file","sftp_config","sftp_scelte","sftp_esecuzioni"], fn:["sftp-messaggerie"],
    extra:"Attenzione: DB MICRO condiviso, mai lavori pesanti di giorno."},
   {id:"publisher", col:2, g:"Tool interni", label:"BookUp Publisher Edition", sub:"portale editori", who:["gest","editori"], url:"https://albertospde.github.io/pde-hub/publisher/",
-   desc:"Lato editore: giri e dettaglio, clienti e mesi, copertura agenti, cerca librerie, fatture e pagamenti, GfK (mercato e ranking), sell-out Arianna + Amazon in Panoramica (ed_sellout, da Tableau), collane, logo, delegazioni, proposte di eventi. Sviluppo in APP EDITORE, copia pubblicata in PDE HUB/publisher.",
+   desc:"Lato editore: giri e dettaglio, clienti e mesi, copertura agenti, cerca librerie, fatture e pagamenti, GfK (mercato e ranking), sell-out Arianna + Amazon in Panoramica (ed_sellout, da Tableau), collane, logo, delegazioni, proposte di eventi, materiali dei giri (bucket ed-materiali → Materiali giri di BookUp). Usa il kit pde-accesso.js del Hub: con la sessione del Hub entra senza login; con \"Vedi come Editore\" (?pde_simula=editori) un gestore la vede come un editore, sezioni admin nascoste. Sviluppo in APP EDITORE, copia pubblicata in PDE HUB/publisher.",
    tab:["ed_* (RPC)","ed_eventi"], fn:["ou-titoli","anagrafiche-titoli"]},
   {id:"qdm", col:2, g:"Tool interni", label:"QDM", sub:"quote di mercato", who:ALL_INT, url:"https://albertospde.github.io/qdm_pde/",
    desc:"Quote di mercato settimanali da GfK: recap, top, generi, trend, promozioni per editore. Il pulsante ⟳ Aggiorna da GfK chiama la RPC qdm_gfk_avvia, che avvia il workflow GitHub.",
