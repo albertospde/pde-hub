@@ -152,10 +152,10 @@ td .nota{display:block;font-size:11.5px;color:var(--fg-3)}
       <button type="button" class="matita" id="btn-modifica" aria-pressed="false">✏️ Modifica permessi</button>
     </div>
   </div>
-  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = eccezione rispetto alla regola di base, ↺ per toglierla. I gestori vedono sempre tutto. Qui si cambia la regola di un intero gruppo; per una sola persona usa le spunte della sua scheda in Gestione utenti, che vincono su queste.</div>
+  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = base cambiata rispetto all'originale, ↺ per tornare indietro. I gestori vedono sempre tutto. Qui cambi la base della categoria (Team PDE = Admin, Agenti = Agente): è la stessa di Gestione utenti → Categorie e basi, dove trovi anche le sezioni e le categorie nuove. Per una sola persona usa le spunte della sua scheda, che vincono sulla base.</div>
   <div class="pills" id="pills"></div>
   <div id="vista"></div>
-  <p class="piede">Questa pagina mostra le regole di base per gruppo: ogni utente può avere eccezioni personali (app e sezioni in più o in meno) nella sua scheda in Gestione utenti. Aggiornata a mano il 9 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
+  <p class="piede">Questa pagina mostra le regole di base per gruppo. Le basi delle categorie (anche quelle nuove, sezione per sezione) si cambiano in Gestione utenti → Categorie e basi; ogni utente può poi avere app e sezioni in più o in meno nella sua scheda. Aggiornata a mano il 9 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
 </div>
 <div class="avviso" id="avviso" role="status"></div>
 <div class="riservato" id="riservato" hidden>
@@ -319,7 +319,7 @@ if (window.PDE_ACCESSO) APPS[0].sez.forEach(s => {
 const SIMBOLO = { si: '✓', filtro: '◐', opz: '+', no: '–' };
 const DICITURA = { si: 'Vede', filtro: 'Vede in parte', opz: 'Su abilitazione', no: 'Non vede' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// ── Permessi modificabili (matita): tabella hub_permessi, letta e scritta tramite il PDE Hub (pagina madre) ──
+// ── Permessi modificabili (matita): basi delle categorie predefinite (hub_categorie), lette e scritte tramite il PDE Hub (pagina madre) ──
 // Per ora si modificano le card del PDE Hub per Team PDE e Agenti; i gestori vedono sempre tutto.
 // Le sezioni dentro BookUp, Publisher, Events e Libra restano in sola lettura finché quelle app non leggono la tabella.
 let PERMESSI = [], modifica = false;

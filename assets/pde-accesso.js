@@ -6,8 +6,8 @@
    Cosa fa:
    1. Se l'utente è già collegato al PDE Hub (stessa sessione Supabase, stesso dominio albertospde.github.io)
       nasconde subito la schermata di login dell'app (selettore in data-login): l'app entra senza chiedere la password.
-   2. Controlla se il gruppo dell'utente può usare questa app (regole qui sotto + eccezioni messe con la matita in
-      "Chi vede cosa", tabella hub_permessi). Se non può: popup "Non sei abilitato ad accedere a questa app".
+   2. Controlla se l'utente può usare questa app: regole qui sotto, basi delle sue categorie (tabella hub_categorie,
+      Gestione utenti → Categorie e basi) e spunte della sua scheda (utenti_accessi). Se non può: popup "Non sei abilitato".
    3. "Vedi come": se l'app è aperta dal Hub con ?pde_simula=team|agenti (solo Alberto, Elisa, Emidio), si comporta
       come per quel gruppo. L'app può leggere window.PDE_ACCESSO.gruppo / .simula per adattare le sue sezioni.
 
@@ -123,29 +123,42 @@
     const i = voce.lastIndexOf('#');
     return { app: voce.slice(0, i), sez: voce.slice(i + 1) };
   }
-  // Valore di base di una voce per un insieme di categorie (eccezioni = righe di hub_permessi, la matita per gruppo)
-  function predefinito(voce, categorie, eccezioni) {
+  // Default del codice per una delle 4 categorie predefinite (regole delle app e sezioni qui sopra)
+  function predefinitoCodice(voce, parte) {
     const { app, sez } = dividiVoce(voce);
     if (sez) {
       const d = (SEZIONI[app] || []).find(x => x.c === sez);
-      return !d || (categorie || []).some(c => d.cat.includes(c));
+      return !d || d.cat.includes(parte);
     }
     const r = REGOLE[app];
-    if (!r) return true;
+    return !r || r.gruppi.includes(CATEGORIE[parte] && CATEGORIE[parte].gruppo);
+  }
+  // Base di una voce per un insieme di categorie. basi = { id: { parte_da, base } } dalla tabella hub_categorie
+  // (Gestione utenti → Categorie e basi). Ogni categoria parte dal default del codice della predefinita da cui
+  // "parte" e lo corregge con le spunte della sua base. Basta una categoria che la veda.
+  function predefinito(voce, categorie, basi) {
     return (categorie || []).some(c => {
-      const g = CATEGORIE[c] && CATEGORIE[c].gruppo;
-      const e = (eccezioni || []).find(x => x.gruppo === g && (x.voce === undefined || x.voce === app));
-      return e ? e.valore === 'si' : r.gruppi.includes(g);
+      const def = basi && basi[c];
+      const b = def && def.base || {};
+      if (Object.prototype.hasOwnProperty.call(b, voce)) return b[voce] === true;
+      const parte = def ? def.parte_da : c;
+      return CATEGORIE[parte] ? predefinitoCodice(voce, parte) : false;
     });
   }
-  // prof = { gestore, email, categorie, permessi, eccezioni }
+  // prof = { gestore, email, categorie, permessi, basi }
   function puoVoce(voce, prof) {
     if (!prof) return true;
     const { app, sez } = dividiVoce(voce), r = REGOLE[app];
     if (prof.gestore) return !(r && r.soloPer && !sez) || r.soloPer.includes(String(prof.email || '').toLowerCase());
     const p = prof.permessi || {};
     if (Object.prototype.hasOwnProperty.call(p, voce)) return p[voce] === true;
-    return predefinito(voce, prof.categorie, prof.eccezioni);
+    return predefinito(voce, prof.categorie, prof.basi);
+  }
+  // righe di hub_categorie → { id: { nome, parte_da, base, predefinita } }
+  function basiDa(righe) {
+    const m = {};
+    (righe || []).forEach(r => { m[r.id] = { nome: r.nome, parte_da: r.parte_da, base: r.base || {}, predefinita: !!r.predefinita, ordine: r.ordine }; });
+    return m;
   }
 
   // ── Sessione condivisa col Hub ──
@@ -177,7 +190,7 @@
     return B + parti.slice(0, n).join('/') + '/';
   }
 
-  const api = { REGOLE, predefiniti, gruppoDi, CATEGORIE, GRUPPO_CATEGORIA, SEZIONI, categorieDaRuolo, predefinito, puoVoce,
+  const api = { REGOLE, predefiniti, gruppoDi, CATEGORIE, GRUPPO_CATEGORIA, SEZIONI, categorieDaRuolo, predefinito, predefinitoCodice, puoVoce, basiDa,
     gruppo: null, simula: null, utente: null, abilitato: null, app: null, profilo: null,
     // l'app chiede se può mostrare una sua sezione: PDE_ACCESSO.puo('codice'). Senza sessione o profilo: sì
     puo(sez) { return !api.profilo || puoVoce(api.app + '#' + sez, api.profilo); } };
@@ -207,13 +220,13 @@
     return g && gruppoVero === 'gest' && ['team', 'agenti', 'editori', 'librai'].includes(g) ? g : null;
   }
 
-  let ultimoToken = undefined, eccezioni = null;
-  async function caricaEccezioni(token) {
+  let ultimoToken = undefined;
+  async function caricaBasi(token) {
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/hub_permessi?select=gruppo,valore&voce=eq.${encodeURIComponent(app)}`,
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/hub_categorie?select=id,nome,parte_da,base,predefinita,ordine`,
         { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token } });
-      return r.ok ? await r.json() : [];
-    } catch (e) { return []; }
+      return basiDa(r.ok ? await r.json() : []);
+    } catch (e) { return {}; }
   }
 
   function popup(nome) {
@@ -247,13 +260,13 @@
     const email = String(sess.user.email || '').toLowerCase();
     if (gruppo === 'gest') api.profilo = { gestore: true, email };
     else {
-      if (regola || SEZIONI[app]) eccezioni = await caricaEccezioni(token);
+      const basi = await caricaBasi(token);
       const riga = simula ? null : await caricaProfilo(token, sess.user.id);
       const md = sess.user.app_metadata || {};
       const categorie = simula ? [GRUPPO_CATEGORIA[simula]]
         : riga && riga.categorie && riga.categorie.length ? riga.categorie : categorieDaRuolo(md.role || (sess.user.user_metadata || {}).role || '');
       api.profilo = { gestore: false, email, categorie, permessi: simula ? {} : (riga && riga.permessi) || {},
-        eccezioni: eccezioni || [], codice_agente: riga && riga.codice_agente || null,
+        basi, codice_agente: riga && riga.codice_agente || null,
         codici_editore: riga && riga.codici_editore || [], codice_cliente: riga && riga.codice_cliente || null };
     }
     if (!regola) { api.abilitato = true; avvisa(gruppo, simula, true); return; }   // app non in elenco: nessun blocco

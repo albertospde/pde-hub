@@ -885,6 +885,12 @@ body.is-gestore .dropdown-item.admin-only { display: flex !important; }
 .cat-chip.c-editore { color: #b79cff; border-color: rgba(155,140,255,.35); background: rgba(155,140,255,.1); }
 .cat-chip.c-libraio { color: #4fd69c; border-color: rgba(47,209,139,.35); background: rgba(47,209,139,.1); }
 .cat-chip.c-gestore { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--blue), var(--accent)); }
+.cat-chip.nuova { border-style: dashed; }
+#ct-elenco label { flex-direction: column; align-items: flex-start; gap: 3px; border-radius: 12px; padding: 7px 12px; }
+#ct-elenco label .dim { font-size: 11px; }
+#ct-elenco label.sel { border-color: var(--accent); background: rgba(0,180,232,.12); }
+#ct-elenco label:last-child { justify-content: center; color: var(--accent); font-weight: 600; }
+.nota-cat { font-size: 12.5px; color: var(--muted); }
 .modal-back .box.scheda-box { max-width: 820px; width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 22px 24px 18px; }
 .scheda-corpo { overflow-y: auto; margin: 0 -8px; padding: 0 8px; flex: 1; min-height: 0; }
 .scheda-blocco { margin: 14px 0 4px; }
@@ -1639,7 +1645,7 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
           <input type="search" id="sc-cerca" placeholder="Cerca app o sezione…" oninput="disegnaPermessi()">
           <button class="btn-sm" type="button" onclick="permessiTutti(true)">Tutto</button>
           <button class="btn-sm" type="button" onclick="permessiTutti(false)">Niente</button>
-          <button class="btn-sm" type="button" onclick="permessiDefault()" title="Toglie tutte le spunte messe a mano">↺ Default della categoria</button>
+          <button class="btn-sm" type="button" onclick="permessiDefault()" title="Toglie tutte le spunte messe a mano">↺ Base delle categorie</button>
         </div>
         <div class="perm-albero" id="sc-albero"></div>
         <div class="scheda-avviso" id="sc-avviso"></div>
@@ -1653,6 +1659,38 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
   </div>
 </div>
 
+
+<!-- ── CATEGORIE E BASI: cosa vede di partenza ogni categoria; categorie nuove che partono da una predefinita ── -->
+<div class="modal-back" id="cat-modal" onclick="if(event.target===this) chiudiCategorie()">
+  <div class="box scheda-box">
+    <div class="box-title">Categorie e basi</div>
+    <div class="box-sub">La base di una categoria è quello che vede di partenza chi ne fa parte; nella scheda di ogni utente puoi poi aggiungere o togliere singole app e sezioni. Una categoria nuova parte da una delle quattro predefinite: ne prende la base, il ruolo e il collegamento (terne, editore o cliente). I gestori vedono sempre tutto.</div>
+    <div class="scheda-corpo">
+      <div class="scheda-blocco">
+        <div class="field-label">Categorie</div>
+        <div class="cat-scelta" id="ct-elenco"></div>
+      </div>
+      <div class="scheda-blocco" id="ct-dati"></div>
+      <div class="scheda-blocco">
+        <div class="field-label" id="ct-titolo">Base</div>
+        <div class="perm-tools">
+          <input type="search" id="ct-cerca" placeholder="Cerca app o sezione…" oninput="disegnaBase()">
+          <button class="btn-sm" type="button" onclick="baseTutti(true)">Tutto</button>
+          <button class="btn-sm" type="button" onclick="baseTutti(false)">Niente</button>
+          <button class="btn-sm" type="button" onclick="baseDefault()" title="Toglie tutte le modifiche alla base">↺ Base originale</button>
+        </div>
+        <div class="perm-albero" id="ct-albero"></div>
+        <div class="scheda-avviso" id="ct-avviso"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="ct-cancella" onclick="cancellaCategoria()" style="margin-right:auto">🗑 Cancella categoria</button>
+      <button class="btn btn-ghost" onclick="chiudiCategorie()">Chiudi</button>
+      <button class="btn btn-primary" id="ct-salva" onclick="salvaCategoria()">Salva</button>
+    </div>
+    <div class="msg-error" id="ct-error"></div>
+  </div>
+</div>
 <!-- ── MODALE PASSWORD CAMBIATA ── -->
 <!-- ── POPUP ATTIVITÀ DI OGGI (solo quelle inserite a mano con "Aggiungi"): a ogni apertura dell'Hub finché non si sceglie "Non mostrare più" ── -->
 <div class="modal-back" id="att-oggi" onclick="if(event.target===this) this.classList.remove('open')">
@@ -1707,12 +1745,7 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
     <label class="field-label" for="nu-email">Email</label>
     <input class="field-input" id="nu-email" type="email" placeholder="nome.cognome@pde.it" autocomplete="off"/>
     <label class="field-label" for="nu-ruolo">Categoria (dopo potrai aggiungerne altre)</label>
-    <select class="field-input" id="nu-ruolo">
-      <option value="agente">Agente</option>
-      <option value="admin">Admin</option>
-      <option value="editore">Editore</option>
-      <option value="libraio">Libraio</option>
-    </select>
+    <select class="field-input" id="nu-ruolo"></select>
     <label class="field-label" for="nu-pwd">Password</label>
     <div class="pwd-row">
       <input class="field-input" id="nu-pwd" type="text" placeholder="min. 8 caratteri" autocomplete="new-password"/>
@@ -2226,14 +2259,8 @@ function openUsersPanel() {
           </div>
           <div class="users-tools">
             <input type="search" id="users-search" placeholder="Cerca email…" oninput="renderUsers()">
-            <select id="users-role" onchange="renderUsers()">
-              <option value="">Tutte le categorie</option>
-              <option value="admin">Admin</option>
-              <option value="agente">Agente</option>
-              <option value="editore">Editore</option>
-              <option value="libraio">Libraio</option>
-              <option value="gestore">Gestori</option>
-            </select>
+            <select id="users-role" onchange="renderUsers()"></select>
+            <button class="btn-sm" onclick="apriCategorie()" title="Cosa vede di partenza ogni categoria; crea categorie nuove">🗂 Categorie e basi</button>
             <button class="btn-sm" onclick="loadUsers()">↻ Aggiorna</button>
             <button class="btn-sm primary" onclick="openNewUserModal()">+ Nuovo utente</button>
           </div>
@@ -2270,12 +2297,35 @@ async function loadUsers() {
   const tb = document.getElementById('users-tbody');
   if (tb) tb.innerHTML = '<tr><td colspan="7" class="dim">Caricamento…</td></tr>';
   try {
-    const [{ users }] = await Promise.all([callHubUtenti({ action: 'list' }), caricaOpzioni(true).catch(() => null), hubPermessiCarica().catch(() => {})]);
+    const [{ users }] = await Promise.all([callHubUtenti({ action: 'list' }), caricaOpzioni(true).catch(() => null), hubBasiCarica().catch(() => {})]);
     usersCache = users || [];
+    riempiSceltaCategorie();
     renderUsers();
   } catch (e) {
     if (tb) tb.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">${escHtml(e.message)}</td></tr>`;
   }
+}
+
+// ── Categorie (tabella hub_categorie): le 4 predefinite + quelle create in "Categorie e basi" ──
+// Ogni categoria "parte da" una predefinita (admin, agente, editore, libraio): da lì prende ruolo e collegamento.
+function elencoCategorie() {
+  const l = Object.entries(hubBasi);
+  if (!l.length) return Object.entries(PDE_ACCESSO.CATEGORIE).map(([id, d], i) => ({ id, nome: d.nome, parte_da: id, predefinita: true, base: {}, ordine: i }));
+  return l.map(([id, d]) => ({ id, ...d })).sort((a, b) => (a.ordine ?? 100) - (b.ordine ?? 100) || a.nome.localeCompare(b.nome, 'it'));
+}
+const nomeCategoria = c => (hubBasi[c] && hubBasi[c].nome) || (PDE_ACCESSO.CATEGORIE[c] || {}).nome || c;
+const parteDa = c => (hubBasi[c] && hubBasi[c].parte_da) || c;
+const partiDi = cat => cat.map(parteDa);
+function riempiSceltaCategorie() {
+  const f = document.getElementById('users-role');
+  if (f) {
+    const v = f.value;
+    f.innerHTML = '<option value="">Tutte le categorie</option>' +
+      elencoCategorie().map(c => `<option value="${escHtml(c.id)}">${escHtml(c.nome)}</option>`).join('') + '<option value="gestore">Gestori</option>';
+    f.value = [...f.options].some(o => o.value === v) ? v : '';
+  }
+  const n = document.getElementById('nu-ruolo');
+  if (n) n.innerHTML = elencoCategorie().map(c => `<option value="${escHtml(c.id)}">${escHtml(c.nome)}${c.predefinita ? '' : ' (come ' + escHtml(nomeCategoria(c.parte_da)) + ')'}</option>`).join('');
 }
 
 // Categorie di un utente: quelle della sua scheda, altrimenti dal ruolo (account creati prima delle schede)
@@ -2295,7 +2345,7 @@ function agenteDiEmail(email) {
   return ((usersOpzioni && usersOpzioni.agenti) || []).find(a => String(a.email || '').toLowerCase() === String(email).toLowerCase());
 }
 function collegamentoUtente(u) {
-  const cat = categorieUtente(u), out = [];
+  const cat = partiDi(categorieUtente(u)), out = [];
   if (cat.includes('agente')) {
     const cod = (u.accessi && u.accessi.codice_agente) || (agenteDiEmail(u.email) || {}).codice;
     const a = cod && ((usersOpzioni && usersOpzioni.agenti) || []).find(x => x.codice === cod);
@@ -2313,7 +2363,7 @@ function collegamentoUtente(u) {
   return out.join('<br>') || '<span class="dim">—</span>';
 }
 function chipCategorie(cat, gestore) {
-  return cat.map(c => `<span class="cat-chip c-${c}">${escHtml((PDE_ACCESSO.CATEGORIE[c] || {}).nome || c)}</span>`).join('') +
+  return cat.map(c => `<span class="cat-chip c-${escHtml(parteDa(c))}${hubBasi[c] && !hubBasi[c].predefinita ? ' nuova' : ''}" title="${hubBasi[c] && !hubBasi[c].predefinita ? 'Parte da ' + escHtml(nomeCategoria(parteDa(c))) : ''}">${escHtml(nomeCategoria(c))}</span>`).join('') +
     (gestore ? '<span class="cat-chip c-gestore">Gestore</span>' : '');
 }
 
@@ -2327,12 +2377,12 @@ function renderUsers() {
   tb.innerHTML = rows.length ? rows.map(u => {
     const idx = usersCache.indexOf(u), cat = categorieUtente(u);
     const nMan = Object.keys(permessiUtente(u)).length;
-    const agente = cat.includes('agente') && !cat.includes('admin');
+    const parti = partiDi(cat), agente = parti.includes('agente') && !parti.includes('admin');
     return `<tr>
       <td><a href="#" onclick="apriScheda(${idx});return false" style="color:inherit">${escHtml(u.email)}</a>${u.confermato ? '' : ' <span class="dim">(non confermato)</span>'}${u.bloccato ? ' <span class="dim">(bloccato)</span>' : ''}${u.accessi ? '' : ' <span class="dim" title="Account senza scheda: categoria presa dal ruolo">· senza scheda</span>'}</td>
       <td>${chipCategorie(cat, u.gestore)}</td>
       <td>${collegamentoUtente(u)}</td>
-      <td>${u.gestore ? '<span class="dim">vede tutto</span>' : nMan ? nMan + (nMan === 1 ? ' spunta' : ' spunte') : '<span class="dim">solo default</span>'}</td>
+      <td>${u.gestore ? '<span class="dim">vede tutto</span>' : nMan ? nMan + (nMan === 1 ? ' spunta' : ' spunte') : '<span class="dim">solo base</span>'}</td>
       <td>${fmtData(u.ultimo_accesso)}${agente && (u.primo_accesso || !u.ultimo_accesso) ? ' <span class="dim">· primo accesso attivo</span>' : ''}</td>
       <td style="text-align:center"><input type="checkbox" class="gestore-toggle" ${u.gestore ? 'checked' : ''} onchange="cambiaGestore(${idx}, this)"></td>
       <td style="text-align:right"><button class="btn-sm primary" onclick="apriScheda(${idx})">⚙ Scheda</button> ${agente && u.ultimo_accesso && !u.primo_accesso ? `<button class="btn-sm" onclick="riattivaPrimoAccesso(${idx})" title="L'agente potrà ricrearsi la password dal tasto Primo accesso">↺ Primo accesso</button> ` : ''}<button class="btn-sm" onclick="openPwdModal(${idx})">🔑 Password</button></td>
@@ -2441,9 +2491,8 @@ async function riattivaPrimoAccesso(idx) {
 // Una spunta uguale al default della categoria non si salva: restano solo le eccezioni di quella persona.
 let sc = null;
 const PERM_ESCLUSE = ['https://albertospde.github.io/pde-hub/life/', 'https://albertospde.github.io/pde-hub/visibilita/'];
-function vociApp() { return Object.keys(PDE_ACCESSO.REGOLE).filter(h => !PERM_ESCLUSE.includes(h)); }
-const scProfilo = () => ({ gestore: false, email: sc.u.email, categorie: sc.categorie, permessi: sc.permessi, eccezioni: hubPermessi });
-const scDefault = voce => PDE_ACCESSO.predefinito(voce, sc.categorie, hubPermessi);
+const scProfilo = () => ({ gestore: false, email: sc.u.email, categorie: sc.categorie, permessi: sc.permessi, basi: hubBasi });
+const scDefault = voce => PDE_ACCESSO.predefinito(voce, sc.categorie, hubBasi);
 const scVale = voce => PDE_ACCESSO.puoVoce(voce, scProfilo());
 function scImposta(voce, v) {
   if (v === scDefault(voce)) delete sc.permessi[voce]; else sc.permessi[voce] = v;
@@ -2465,8 +2514,8 @@ async function apriScheda(idx) {
   document.getElementById('sc-error').textContent = '';
   document.getElementById('sc-cerca').value = '';
   document.getElementById('sc-salva').disabled = false;
-  document.getElementById('sc-categorie').innerHTML = Object.entries(PDE_ACCESSO.CATEGORIE).map(([c, d]) =>
-    `<label><input type="checkbox" value="${c}" ${cat.includes(c) ? 'checked' : ''} onchange="cambiaCategorie()"> ${escHtml(d.nome)}</label>`).join('');
+  document.getElementById('sc-categorie').innerHTML = elencoCategorie().map(c =>
+    `<label title="${c.predefinita ? '' : 'Parte da ' + escHtml(nomeCategoria(c.parte_da))}"><input type="checkbox" value="${escHtml(c.id)}" ${cat.includes(c.id) ? 'checked' : ''} onchange="cambiaCategorie()"> ${escHtml(c.nome)}</label>`).join('');
   document.getElementById('scheda-modal').classList.add('open');
   try { await caricaOpzioni(); } catch (e) { document.getElementById('sc-error').textContent = 'Elenchi di agenti ed editori non letti: ' + e.message; }
   disegnaCollegamenti();
@@ -2484,9 +2533,9 @@ function cambiaCategorie() {
   disegnaPermessi();
 }
 function disegnaCollegamenti() {
-  const box = document.getElementById('sc-colleg'), parti = [];
+  const box = document.getElementById('sc-colleg'), parti = [], tipi = partiDi(sc.categorie);
   const O = usersOpzioni || { agenti: [], editori: [] };
-  if (sc.categorie.includes('agente')) {
+  if (tipi.includes('agente')) {
     const a = O.agenti.find(x => x.codice === sc.codice_agente);
     const avviso = a && a.email && a.email.toLowerCase() !== sc.u.email.toLowerCase()
       ? `<div class="nota warn">⚠ Questo codice oggi è collegato a ${escHtml(a.email)}: salvando passa a ${escHtml(sc.u.email)}.</div>` : '';
@@ -2497,7 +2546,7 @@ function disegnaCollegamenti() {
       </select>
       <div class="nota">${a ? `Nelle terne: <b>${a.editori}</b> editori e <b>${a.clienti}</b> clienti. In BookUp vede solo questi.` : 'Senza codice agente BookUp non sa quali terne mostrargli.'}</div>${avviso}</div>`);
   }
-  if (sc.categorie.includes('editore')) {
+  if (tipi.includes('editore')) {
     parti.push(`<div><div class="field-label">Editore → dati di</div>
       <select class="field-input" onchange="sc.codice_editore=this.value;disegnaCollegamenti()">
         <option value="">— scegli l'editore —</option>
@@ -2507,7 +2556,7 @@ function disegnaCollegamenti() {
         return e && !e.in_publisher ? 'Salvando, questo editore entra nell\'area editori di Publisher: i dati di vendita compaiono dalla notte dopo.'
           : 'In Publisher Edition vede solo questo editore (con tutti i suoi marchi).'; })()} Nell'elenco: ${O.editori.filter(x => x.promosso).length} editori promossi da PDE.</div></div>`);
   }
-  if (sc.categorie.includes('libraio')) {
+  if (tipi.includes('libraio')) {
     parti.push(`<div><div class="field-label">Libraio → cliente</div>
       <input class="field-input" placeholder="Codice cliente RPN" value="${escHtml(sc.codice_cliente)}" oninput="sc.codice_cliente=this.value.trim()">
       <div class="nota">PDE Libra userà questo codice cliente (collegamento al prossimo giro).</div></div>`);
@@ -2517,40 +2566,22 @@ function disegnaCollegamenti() {
 }
 function disegnaPermessi() {
   const q = (document.getElementById('sc-cerca').value || '').trim().toLowerCase();
-  const S = PDE_ACCESSO.SEZIONI, R = PDE_ACCESSO.REGOLE;
-  const tag = voce => Object.prototype.hasOwnProperty.call(sc.permessi, voce)
-    ? `<span class="tag man">${sc.permessi[voce] ? 'aggiunta a mano' : 'tolta a mano'}</span><button class="reset" type="button" title="Torna al default della categoria" onclick="scReset('${escHtml(voce)}')">↺</button>`
-    : '<span class="tag">default</span>';
-  const isAgente = sc.categorie.includes('agente') && !sc.categorie.includes('admin');
-  const html = vociApp().map(href => {
-    const r = R[href], sezioni = S[href] || [];
-    const trovaApp = !q || r.nome.toLowerCase().includes(q);
-    const sezVis = sezioni.filter(s => trovaApp || s.n.toLowerCase().includes(q));
-    if (!trovaApp && !sezVis.length) return '';
-    const appOk = scVale(href);
-    const aperta = sc.aperte.has(href) || (q && sezVis.length);
-    let out = `<div class="perm-app"><div class="perm-r app">
-      ${sezioni.length ? `<button class="perm-apri" type="button" onclick="scApri('${escHtml(href)}')">${aperta ? '▾' : '▸'}</button>` : '<span style="width:14px"></span>'}
-      <input type="checkbox" ${appOk ? 'checked' : ''} onchange="scImposta('${escHtml(href)}', this.checked);disegnaPermessi()">
-      <span>${escHtml(r.nome)}${r.esterno ? ' <span class="ext">esterno</span>' : ''}${sezioni.length ? ` <span class="ext">${sezioni.filter(s => scVale(href + '#' + s.c)).length}/${sezioni.length} sezioni</span>` : ''}</span>
-      ${tag(href)}</div>`;
-    if (aperta && sezVis.length) {
-      out += sezVis.map(s => {
-        const v = href + '#' + s.c;
-        return `<div class="perm-r sez ${appOk ? '' : 'spenta'}"><input type="checkbox" ${scVale(v) ? 'checked' : ''} onchange="scImposta('${escHtml(v)}', this.checked);disegnaPermessi()"><span>${escHtml(s.n)}</span>${tag(v)}</div>`;
-      }).join('');
-      if (href === PDE_BOOKUP) out += `<div class="perm-nota">${isAgente
-        ? 'Per un agente valgono subito le sezioni riservate (novità, trasmissione, rifornimenti, ordini…). Giri, titoli, condizioni, urgenti e anagrafiche clienti li vede sempre, filtrati sulle sue terne, finché BookUp non legge anche queste spunte.'
-        : 'Queste spunte BookUp le applicherà al prossimo giro: per ora un admin vede tutte le sezioni.'}</div>`;
-    }
-    return out + '</div>';
-  }).join('');
-  document.getElementById('sc-albero').innerHTML = html || '<div class="perm-r"><span class="dim">Nessuna app trovata.</span></div>';
+  const isAgente = partiDi(sc.categorie).includes('agente') && !partiDi(sc.categorie).includes('admin');
+  document.getElementById('sc-albero').innerHTML = htmlAlbero({
+    q, aperte: sc.aperte, vale: scVale, cambia: 'scSpunta', apri: 'scApri',
+    tag: voce => Object.prototype.hasOwnProperty.call(sc.permessi, voce)
+      ? `<span class="tag man">${sc.permessi[voce] ? 'aggiunta a mano' : 'tolta a mano'}</span><button class="reset" type="button" title="Torna alla base delle sue categorie" onclick="scReset('${escHtml(voce)}')">↺</button>`
+      : '<span class="tag">base</span>',
+    nota: href => href !== PDE_BOOKUP ? '' : `<div class="perm-nota">${isAgente
+      ? 'Per un agente valgono subito le sezioni riservate (novità, trasmissione, rifornimenti, ordini…). Giri, titoli, condizioni, urgenti e anagrafiche clienti li vede sempre, filtrati sulle sue terne, finché BookUp non legge anche queste spunte.'
+      : 'Queste spunte BookUp le applicherà al prossimo giro: per ora un admin vede tutte le sezioni.'}</div>`,
+  });
   const n = Object.keys(sc.permessi).length, gest = sc.u.gestore;
   document.getElementById('sc-avviso').innerHTML = (gest ? '<b>È un gestore:</b> vede sempre tutto, le spunte contano solo se gli togli la gestione utenti. ' : '') +
-    `${n ? n + (n === 1 ? ' spunta messa' : ' spunte messe') + ' a mano' : 'Nessuna spunta a mano: vale solo il default delle categorie'}. ` +
+    `${n ? n + (n === 1 ? ' spunta messa' : ' spunte messe') + ' a mano' : 'Nessuna spunta a mano: vale solo la base delle sue categorie'}. ` +
     'Il cambio vale al prossimo accesso o ricarica dell\'utente.';
 }
+function scSpunta(voce, on) { scImposta(voce, on); disegnaPermessi(); }
 function scApri(href) { sc.aperte.has(href) ? sc.aperte.delete(href) : sc.aperte.add(href); disegnaPermessi(); }
 function scReset(voce) { delete sc.permessi[voce]; disegnaPermessi(); }
 function permessiTutti(v) {
@@ -2584,6 +2615,7 @@ async function salvaScheda(sostituisci) {
 
 function openNewUserModal() {
   ['nu-email', 'nu-pwd'].forEach(id => document.getElementById(id).value = '');
+  riempiSceltaCategorie();
   document.getElementById('nu-ruolo').value = 'agente';
   document.getElementById('nu-error').textContent = '';
   document.getElementById('nu-ok').textContent = '';
@@ -2667,9 +2699,9 @@ function hubApplicaVista(u){
   const categorie = u.categorie && u.categorie.length ? u.categorie : A ? A.categorieDaRuolo(u.role) : [u.role === 'agente' ? 'agente' : 'admin'];
   document.body.classList.toggle('ruolo-interno', !!u.gestore || categorie.includes('admin'));
   document.body.classList.toggle('vede-calendario', u.role === 'admin');
-  // Ogni card con una regola nel kit (assets/pde-accesso.js) si mostra o si nasconde secondo le categorie, le eccezioni
-  // per gruppo della matita in "Chi vede cosa" (hub_permessi) e le spunte della scheda utente. I gestori vedono sempre tutto.
-  const prof = u.gestore || !A ? null : { gestore: false, email: u.email, categorie, permessi: u.permessi || {}, eccezioni: hubPermessi };
+  // Ogni card con una regola nel kit (assets/pde-accesso.js) si mostra o si nasconde secondo le categorie con le loro
+  // basi (hub_categorie, Gestione utenti → Categorie e basi) e le spunte della scheda utente. I gestori vedono sempre tutto.
+  const prof = u.gestore || !A ? null : { gestore: false, email: u.email, categorie, permessi: u.permessi || {}, basi: hubBasi };
   document.querySelectorAll('.card-app[href], .card-ext[href], .card-download[href]').forEach(c => {
     c.classList.remove('perm-si', 'perm-no');
     const href = c.getAttribute('href');
@@ -2679,25 +2711,174 @@ function hubApplicaVista(u){
   requestAnimationFrame(hubAdattaLoghi);
 }
 
-// ── Permessi delle card (dashboard "Chi vede cosa"): letti all'accesso, modificabili solo da Alberto, Elisa, Emidio ──
-let hubPermessi = [];
-async function hubPermessiCarica(){
-  const { data, error } = await sb.from('hub_permessi').select('voce,gruppo,valore,aggiornato_da,aggiornato_il');
-  hubPermessi = error ? [] : (data || []);
-  return hubPermessi;
+// ── Basi delle categorie (tabella hub_categorie): lette all'accesso; si cambiano in Gestione utenti → Categorie e basi ──
+// hubBasi = { id: { nome, parte_da, base: { voce: true|false }, predefinita, ordine, aggiornata_da, aggiornata_il } }
+let hubBasi = {};
+function hubBasiImposta(righe){
+  hubBasi = {};
+  (righe || []).forEach(r => { hubBasi[r.id] = { nome: r.nome, parte_da: r.parte_da, base: r.base || {}, predefinita: !!r.predefinita,
+    ordine: r.ordine, aggiornata_da: r.aggiornata_da, aggiornata_il: r.aggiornata_il }; });
+  return hubBasi;
 }
-// chiamate dalla pagina Chi vede cosa (stesso dominio, dentro la scheda del Hub)
-function hubPermessiLeggi(){ return hubPermessiCarica(); }
+async function hubBasiCarica(){
+  const { data, error } = await sb.from('hub_categorie').select('id,nome,parte_da,base,predefinita,ordine,aggiornata_da,aggiornata_il');
+  if (!error && data && data.length) hubBasiImposta(data);   // vuota = sessione non valida: si tengono quelle che c'erano
+  return hubBasi;
+}
+// La pagina Chi vede cosa (stessa origine, dentro una scheda del Hub) legge e cambia con la matita le basi delle
+// categorie predefinite, solo per le app: gruppo team = Admin, agenti = Agente, editori = Editore, librai = Libraio.
+function hubPermessiLeggi(){
+  return hubBasiCarica().then(() => {
+    const out = [];
+    Object.entries(PDE_ACCESSO.GRUPPO_CATEGORIA).forEach(([gruppo, cat]) => {
+      const c = hubBasi[cat]; if (!c) return;
+      Object.entries(c.base).forEach(([voce, v]) => { if (PDE_ACCESSO.REGOLE[voce]) out.push({ voce, gruppo, valore: v ? 'si' : 'no', aggiornato_da: c.aggiornata_da, aggiornato_il: c.aggiornata_il }); });
+    });
+    return out;
+  });
+}
 async function hubPermessoSalva(voce, gruppo, valore){
   if (!hubUtenteVero || !HUB_SIM_AMMESSI.includes(hubUtenteVero.email)) throw new Error('Non autorizzato');
-  const q = valore === null
-    ? sb.from('hub_permessi').delete().eq('voce', voce).eq('gruppo', gruppo)
-    : sb.from('hub_permessi').upsert({ voce, gruppo, valore }, { onConflict: 'voce,gruppo' });
-  const { error } = await q;
-  if (error) throw error;
-  await hubPermessiCarica();
+  const cat = PDE_ACCESSO.GRUPPO_CATEGORIA[gruppo];
+  await hubBasiCarica();
+  if (!cat || !hubBasi[cat]) throw new Error('Categoria non trovata');
+  const base = { ...hubBasi[cat].base };
+  if (valore === null) delete base[voce]; else base[voce] = valore !== 'no';
+  const r = await callHubUtenti({ action: 'save-categoria', id: cat, base });
+  hubBasiImposta(r.categorie);
   if (!hubSimulazione) hubApplicaVista(hubUtenteVero);
-  return hubPermessi;
+  return hubPermessiLeggi();
+}
+
+// ── Albero app → sezioni con una spunta per voce (scheda utente e base di categoria) ──
+// o = { q, aperte:Set, vale(voce), tag(voce) → html, cambia:'nome funzione(voce, on)', apri:'nome funzione(href)', nota(href) → html }
+function vociApp() { return Object.keys(PDE_ACCESSO.REGOLE).filter(h => !PERM_ESCLUSE.includes(h)); }
+function htmlAlbero(o) {
+  const S = PDE_ACCESSO.SEZIONI, R = PDE_ACCESSO.REGOLE;
+  const html = vociApp().map(href => {
+    const r = R[href], sezioni = S[href] || [];
+    const trovaApp = !o.q || r.nome.toLowerCase().includes(o.q);
+    const sezVis = sezioni.filter(s => trovaApp || s.n.toLowerCase().includes(o.q));
+    if (!trovaApp && !sezVis.length) return '';
+    const appOk = o.vale(href);
+    const aperta = o.aperte.has(href) || (o.q && sezVis.length);
+    let out = `<div class="perm-app"><div class="perm-r app">
+      ${sezioni.length ? `<button class="perm-apri" type="button" onclick="${o.apri}('${escHtml(href)}')">${aperta ? '▾' : '▸'}</button>` : '<span style="width:14px"></span>'}
+      <input type="checkbox" ${appOk ? 'checked' : ''} onchange="${o.cambia}('${escHtml(href)}', this.checked)">
+      <span>${escHtml(r.nome)}${r.esterno ? ' <span class="ext">esterno</span>' : ''}${sezioni.length ? ` <span class="ext">${sezioni.filter(s => o.vale(href + '#' + s.c)).length}/${sezioni.length} sezioni</span>` : ''}</span>
+      ${o.tag(href)}</div>`;
+    if (aperta && sezVis.length) {
+      out += sezVis.map(s => {
+        const v = href + '#' + s.c;
+        return `<div class="perm-r sez ${appOk ? '' : 'spenta'}"><input type="checkbox" ${o.vale(v) ? 'checked' : ''} onchange="${o.cambia}('${escHtml(v)}', this.checked)"><span>${escHtml(s.n)}</span>${o.tag(v)}</div>`;
+      }).join('');
+      out += o.nota ? o.nota(href) : '';
+    }
+    return out + '</div>';
+  }).join('');
+  return html || '<div class="perm-r"><span class="dim">Nessuna app trovata.</span></div>';
+}
+
+// ── Categorie e basi ──
+// ct = { id (null = nuova), nome, parte_da, predefinita, base, aperte:Set, cambiata }
+let ct = null;
+function apriCategorie(id) {
+  document.getElementById('ct-error').textContent = '';
+  document.getElementById('ct-cerca').value = '';
+  document.getElementById('cat-modal').classList.add('open');
+  hubBasiCarica().then(() => { riempiSceltaCategorie(); sceltaCategoria(id || (ct && ct.id) || 'agente', true); });
+}
+function chiudiCategorie() {
+  if (ct && ct.cambiata && !confirm('Le modifiche alla base non salvate andranno perse. Chiudere?')) return;
+  document.getElementById('cat-modal').classList.remove('open');
+  ct = null;
+}
+function sceltaCategoria(id, forza) {
+  if (!forza && ct && ct.cambiata && !confirm('Le modifiche alla base di ' + (ct.nome || 'questa categoria') + ' non sono salvate. Lasciarle?')) return;
+  const c = id && hubBasi[id];
+  ct = c ? { id, nome: c.nome, parte_da: c.parte_da, predefinita: c.predefinita, base: { ...c.base }, aperte: new Set(), cambiata: false }
+    : { id: null, nome: '', parte_da: 'agente', predefinita: false, base: {}, aperte: new Set(), cambiata: false };
+  document.getElementById('ct-error').textContent = '';
+  disegnaCategorie();
+}
+const utentiConCategoria = id => usersCache.filter(u => categorieUtente(u).includes(id));
+function disegnaCategorie() {
+  document.getElementById('ct-elenco').innerHTML = elencoCategorie().map(c => {
+    const n = utentiConCategoria(c.id).length, mod = Object.keys(c.base || {}).length;
+    return `<label class="${ct.id === c.id ? 'sel' : ''}" onclick="sceltaCategoria('${escHtml(c.id)}');return false">
+      <span class="cat-chip c-${escHtml(c.parte_da)}${c.predefinita ? '' : ' nuova'}" style="margin:0">${escHtml(c.nome)}</span>
+      <span class="dim">${n} ${n === 1 ? 'utente' : 'utenti'}${mod ? ' · ' + mod + (mod === 1 ? ' modifica' : ' modifiche') : ''}</span></label>`;
+  }).join('') + `<label class="${ct.id ? '' : 'sel'}" onclick="sceltaCategoria(null);return false">+ Nuova categoria</label>`;
+  const nomeParte = escHtml(nomeCategoria(ct.parte_da));
+  document.getElementById('ct-dati').innerHTML = ct.predefinita
+    ? `<div class="nota-cat">Categoria predefinita: non si rinomina e non si cancella. Puoi cambiarne la base qui sotto.</div>`
+    : `<div class="colleg"><div><div class="field-label">Nome</div>
+        <input class="field-input" id="ct-nome" maxlength="60" placeholder="es. Commerciale, Magazzino, Editore Premium" value="${escHtml(ct.nome)}" oninput="ct.nome=this.value;ct.cambiata=true"></div>
+      <div><div class="field-label">Parte da</div>
+        ${ct.id ? `<div class="field-input" style="opacity:.8">${nomeParte}</div>` : `<select class="field-input" onchange="ct.parte_da=this.value;ct.base={};ct.cambiata=true;disegnaCategorie()">
+          ${['admin', 'agente', 'editore', 'libraio'].map(p => `<option value="${p}" ${p === ct.parte_da ? 'selected' : ''}>${escHtml(nomeCategoria(p))}</option>`).join('')}</select>`}
+        <div class="nota">${ct.id ? 'Non si cambia dopo la creazione.' : 'Ne prende base di partenza, ruolo nelle app e collegamento.'}</div></div></div>`;
+  document.getElementById('ct-titolo').textContent = ct.id ? `Base di ${ct.nome}: cosa vede di partenza` : 'Base della nuova categoria';
+  document.getElementById('ct-cancella').style.display = ct.id && !ct.predefinita ? '' : 'none';
+  document.getElementById('ct-salva').textContent = ct.id ? 'Salva base' : 'Crea categoria';
+  document.getElementById('ct-salva').disabled = false;
+  disegnaBase();
+}
+const ctOrig = voce => PDE_ACCESSO.predefinitoCodice(voce, ct.parte_da);
+const ctVale = voce => Object.prototype.hasOwnProperty.call(ct.base, voce) ? ct.base[voce] === true : ctOrig(voce);
+function ctImposta(voce, v) { if (v === ctOrig(voce)) delete ct.base[voce]; else ct.base[voce] = v; ct.cambiata = true; }
+function ctSpunta(voce, on) { ctImposta(voce, on); disegnaBase(); }
+function ctApri(href) { ct.aperte.has(href) ? ct.aperte.delete(href) : ct.aperte.add(href); disegnaBase(); }
+function ctReset(voce) { delete ct.base[voce]; ct.cambiata = true; disegnaBase(); }
+function baseTutti(v) {
+  vociApp().forEach(h => { ctImposta(h, v); (PDE_ACCESSO.SEZIONI[h] || []).forEach(s => ctImposta(h + '#' + s.c, v)); });
+  disegnaBase();
+}
+function baseDefault() { ct.base = {}; ct.cambiata = true; disegnaBase(); }
+function disegnaBase() {
+  if (!ct) return;
+  const q = (document.getElementById('ct-cerca').value || '').trim().toLowerCase();
+  const orig = escHtml(nomeCategoria(ct.parte_da));
+  document.getElementById('ct-albero').innerHTML = htmlAlbero({
+    q, aperte: ct.aperte, vale: ctVale, cambia: 'ctSpunta', apri: 'ctApri',
+    tag: voce => Object.prototype.hasOwnProperty.call(ct.base, voce)
+      ? `<span class="tag man">${ct.base[voce] ? 'aggiunta' : 'tolta'}</span><button class="reset" type="button" title="Torna alla base originale" onclick="ctReset('${escHtml(voce)}')">↺</button>`
+      : '<span class="tag">originale</span>',
+    nota: href => href === PDE_BOOKUP && ct.parte_da === 'agente'
+      ? '<div class="perm-nota">Per gli agenti BookUp applica oggi le sezioni riservate (novità, trasmissione, rifornimenti, ordini…); le altre al prossimo giro.</div>' : '',
+  });
+  const n = Object.keys(ct.base).length, u = ct.id ? utentiConCategoria(ct.id) : [];
+  document.getElementById('ct-avviso').innerHTML =
+    `${n ? n + (n === 1 ? ' modifica' : ' modifiche') + ' alla base originale' + (ct.predefinita ? '' : ' di ' + orig) : 'Base originale' + (ct.predefinita ? '' : ' di ' + orig) + ', senza modifiche'}. ` +
+    (ct.id ? `Vale per ${u.length} ${u.length === 1 ? 'utente' : 'utenti'} con questa categoria, tranne le spunte messe a mano nella loro scheda, dal prossimo accesso o ricarica.` : 'Dopo averla creata la assegni dalla scheda di ogni utente.');
+}
+async function salvaCategoria() {
+  if (!ct) return;
+  const err = document.getElementById('ct-error'), btn = document.getElementById('ct-salva');
+  err.textContent = '';
+  if (!ct.predefinita && !String(ct.nome).trim()) { err.textContent = 'Dai un nome alla categoria.'; return; }
+  btn.disabled = true;
+  try {
+    const r = await callHubUtenti({ action: 'save-categoria', id: ct.id || undefined, nome: String(ct.nome).trim(), parte_da: ct.parte_da, base: ct.base });
+    hubBasiImposta(r.categorie);
+    riempiSceltaCategorie(); renderUsers();
+    if (hubUtenteVero && !hubSimulazione) hubApplicaVista(hubUtenteVero);
+    usersToast(ct.id ? `Base di ${ct.nome} salvata${r.riallineati ? ` (BookUp aggiornato per ${r.riallineati} ${r.riallineati === 1 ? 'utente' : 'utenti'})` : ''}` : `Categoria ${ct.nome} creata`);
+    sceltaCategoria(r.id, true);
+  } catch (e) { err.textContent = e.message; btn.disabled = false; }
+}
+async function cancellaCategoria() {
+  if (!ct || !ct.id || ct.predefinita) return;
+  const u = utentiConCategoria(ct.id);
+  if (u.length) { document.getElementById('ct-error').textContent = `${ct.nome} è assegnata a ${u.map(x => x.email).join(', ')}: toglila prima dalle loro schede.`; return; }
+  if (!confirm(`Cancellare la categoria ${ct.nome}?`)) return;
+  try {
+    const r = await callHubUtenti({ action: 'delete-categoria', id: ct.id });
+    hubBasiImposta(r.categorie);
+    riempiSceltaCategorie(); renderUsers();
+    usersToast(`Categoria ${ct.nome} cancellata`);
+    sceltaCategoria('agente', true);
+  } catch (e) { document.getElementById('ct-error').textContent = e.message; }
 }
 
 // ── Simulazione "Naviga come": solo per Alberto, Elisa ed Emidio (si avvia dalla pagina Chi vede cosa) ──
@@ -2775,7 +2956,7 @@ async function showAppForUser() {
     hubUtenteVero = { email: String(email).toLowerCase(), role, gestore: user.app_metadata?.gestione_utenti === true };
     // scheda utente (Gestione utenti): categorie e spunte per app; senza scheda vale il ruolo
     const [, scheda] = await Promise.all([
-      hubPermessiCarica().catch(() => {}),
+      hubBasiCarica().catch(() => {}),
       sb.from('utenti_accessi').select('categorie,permessi').eq('user_id', user.id).maybeSingle().then(r => r.data, () => null),
     ]);
     if (scheda) { hubUtenteVero.categorie = scheda.categorie || []; hubUtenteVero.permessi = scheda.permessi || {}; }

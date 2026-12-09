@@ -1,4 +1,6 @@
-// Edge function "hub-utenti" (PDE Hub → pannello "Gestione utenti") — v7.
+// Edge function "hub-utenti" (PDE Hub → pannello "Gestione utenti") — v8.
+// v8: categorie in hub_categorie (le 4 predefinite + nuove che "partono da" una predefinita), ognuna con la sua
+//     base modificabile: save-categoria, delete-categoria; ruolo e bookup_sezioni calcolati da categorie e basi.
 // v7: editori della scheda = tutti quelli promossi (ranking_editori, PDE Promozione); assegnandone uno nuovo
 //     lo si aggiunge a ed_editori, così Publisher lo apre.
 // Azioni: list, opzioni, save-accessi, set-password, create-user, set-gestore, set-primo-accesso
@@ -16,7 +18,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const RUOLI = ["admin", "agente"];
-const CATEGORIE = ["admin", "agente", "editore", "libraio"];
 const ORDINE_RUOLO = ["admin", "agente", "editore", "libraio"];   // categoria principale → app_metadata.role
 // Sezioni BookUp nascoste di base agli agenti (AGENTE_BLOCKED_SECTIONS in BookUp, dic 2026)
 const SEZIONI_BOOKUP = ["raccolta", "trasmissione", "iscrizione-lanci", "rifornimento", "ordini",
@@ -132,7 +133,7 @@ async function opzioni() {
     return { codice_editore: c, nome: e ? e.nome : m[0], marchi: m, promosso: m.length > 0,
       in_publisher: !!(e && e.attivo), attivo: e ? e.attivo : true };
   }).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "it"));
-  return { agenti, editori };
+  return { agenti, editori, categorie: [...(await categorieDb()).values()] };
 }
 // codice editore → marchi (il primo è il più corto, di solito il nome dell'editore: "ADELPHI" prima di "ADELPHI RAGAZZI")
 function marchiPromossi(righe: any[]) {
@@ -145,6 +146,59 @@ function marchiPromossi(righe: any[]) {
   }
   m.forEach((l) => l.sort((a, b) => a.length - b.length || a.localeCompare(b)));
   return m;
+}
+
+// ── Categorie (hub_categorie): le 4 predefinite + quelle create dai gestori, ognuna con la sua base ──
+async function categorieDb() {
+  const { data, error } = await adminClient().from("hub_categorie").select("id,nome,parte_da,base,predefinita,ordine,aggiornata_da,aggiornata_il");
+  if (error) throw new Error("hub_categorie: " + error.message);
+  return new Map((data || []).map((c: any) => [c.id, c]));
+}
+// categorie valide di un utente, in ordine: prima quelle che danno il ruolo più alto
+function categorieValide(lista: unknown, cats: Map<string, any>) {
+  const ids = [...new Set((Array.isArray(lista) ? lista : []).map((c: unknown) => String(c || "")))].filter((c) => cats.has(c));
+  const rango = (c: string) => ORDINE_RUOLO.indexOf(cats.get(c).parte_da);
+  return ids.sort((a, b) => rango(a) - rango(b) || a.localeCompare(b));
+}
+// ruolo (app_metadata.role) = la predefinita più alta da cui partono le sue categorie
+function ruoloDa(categorie: string[], cats: Map<string, any>) {
+  const parti = categorie.map((c) => cats.get(c)?.parte_da).filter(Boolean);
+  return ORDINE_RUOLO.find((r) => parti.includes(r)) || "agente";
+}
+// sezioni BookUp riservate concesse a un agente: spunta della scheda, altrimenti base di una sua categoria
+// (per gli agenti il default del codice di queste sezioni è "no"; chi parte da admin le vede già tutte)
+function bookupSezioniDi(categorie: string[], permessi: Record<string, boolean>, cats: Map<string, any>) {
+  if (ruoloDa(categorie, cats) !== "agente") return [];
+  return SEZIONI_BOOKUP.filter((s) => {
+    const v = BOOKUP + "#" + s;
+    if (Object.prototype.hasOwnProperty.call(permessi, v)) return permessi[v] === true;
+    return categorie.some((c) => (cats.get(c)?.base || {})[v] === true);
+  });
+}
+// dopo il cambio di una base: riallinea bookup_sezioni degli utenti che hanno quella categoria
+async function riallineaBookup(idCat: string, cats: Map<string, any>) {
+  const admin = adminClient();
+  const { data: righe } = await admin.from("utenti_accessi").select("user_id,categorie,permessi").contains("categorie", [idCat]);
+  const lista = (righe || []).map((r: any) => ({ id: r.user_id, categorie: r.categorie || [], permessi: r.permessi || {} }));
+  if (idCat === "agente") {   // agenti senza scheda: categoria presa dal ruolo
+    const conScheda = new Set(lista.map((x) => x.id));
+    const tutti = await listAll();
+    tutti.filter((u) => !conScheda.has(u.id) && !u.accessi && u.ruolo === "agente")
+      .forEach((u) => lista.push({ id: u.id, categorie: ["agente"], permessi: Object.fromEntries((u.bookup_sezioni || []).map((s: string) => [BOOKUP + "#" + s, true])) }));
+  }
+  let n = 0;
+  for (const x of lista) {
+    const u = await getUser(x.id);
+    const nuove = bookupSezioniDi(x.categorie, x.permessi, cats);
+    const vecchie = Array.isArray(u.app_metadata?.bookup_sezioni) ? u.app_metadata.bookup_sezioni : [];
+    if (nuove.join(",") === [...vecchie].sort((a: string, b: string) => SEZIONI_BOOKUP.indexOf(a) - SEZIONI_BOOKUP.indexOf(b)).join(",")) continue;
+    await admin.auth.admin.updateUserById(x.id, { app_metadata: { ...(u.app_metadata || {}), bookup_sezioni: nuove } });
+    n++;
+  }
+  return n;
+}
+function slug(nome: string) {
+  return nome.normalize("NFD").replace(/[0300-036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 }
 
 // ilike senza caratteri jolly: "_" e "%" delle email valgono come lettere
@@ -172,19 +226,66 @@ Deno.serve(async (req: Request) => {
     if (action === "list") return json({ users: await listAll() });
     if (action === "opzioni") return json(await opzioni());
 
+    // Categoria nuova o modificata: nome, da quale predefinita parte (solo alla creazione), base (spunte diverse
+    // dal default del codice). Le 4 predefinite cambiano solo la base. Poi si riallinea BookUp per chi ce l'ha.
+    if (action === "save-categoria") {
+      const cats = await categorieDb();
+      const base = pulisciPermessi(body.base);
+      const nome = String(body.nome || "").trim().slice(0, 60);
+      let id = String(body.id || "").trim();
+      const esiste = id ? cats.get(id) : null;
+      if (id && !esiste) return json({ error: "Categoria non trovata" }, 404);
+      if (!esiste) {
+        const parte = String(body.parte_da || "");
+        if (!nome) return json({ error: "Dai un nome alla categoria" }, 400);
+        if (!ORDINE_RUOLO.includes(parte)) return json({ error: "Scegli da quale categoria parte" }, 400);
+        if ([...cats.values()].some((c: any) => c.nome.toLowerCase() === nome.toLowerCase())) return json({ error: `Esiste già la categoria ${nome}` }, 400);
+        id = slug(nome);
+        if (id.length < 2) return json({ error: "Nome troppo corto" }, 400);
+        for (let i = 2; cats.has(id); i++) id = slug(nome).slice(0, 36) + "-" + i;
+        const { error } = await admin.from("hub_categorie").insert({ id, nome, parte_da: parte, base, aggiornata_da: me.email });
+        if (error) return json({ error: "hub_categorie: " + error.message }, 400);
+        console.log(`hub-utenti: categoria ${id} (${nome}, parte da ${parte}) creata da ${me.email}`);
+      } else {
+        const agg: Record<string, unknown> = { base, aggiornata_da: me.email, aggiornata_il: new Date().toISOString() };
+        if (!esiste.predefinita && nome) agg.nome = nome;
+        const { error } = await admin.from("hub_categorie").update(agg).eq("id", id);
+        if (error) return json({ error: "hub_categorie: " + error.message }, 400);
+        console.log(`hub-utenti: base di ${id} (${Object.keys(base).length} spunte) da ${me.email}`);
+      }
+      const nuove = await categorieDb();
+      const riallineati = await riallineaBookup(id, nuove);
+      return json({ ok: true, id, categorie: [...nuove.values()], riallineati });
+    }
+
+    if (action === "delete-categoria") {
+      const cats = await categorieDb();
+      const id = String(body.id || "");
+      const c = cats.get(id);
+      if (!c) return json({ error: "Categoria non trovata" }, 404);
+      if (c.predefinita) return json({ error: "Le categorie predefinite non si cancellano" }, 400);
+      const { data: usata } = await admin.from("utenti_accessi").select("email").contains("categorie", [id]);
+      if ((usata || []).length) return json({ error: `${c.nome} è ancora assegnata a: ${(usata || []).map((u: any) => u.email).join(", ")}` }, 400);
+      const { error } = await admin.from("hub_categorie").delete().eq("id", id);
+      if (error) return json({ error: "hub_categorie: " + error.message }, 400);
+      console.log(`hub-utenti: categoria ${id} cancellata da ${me.email}`);
+      return json({ ok: true, categorie: [...(await categorieDb()).values()] });
+    }
+
     if (action === "save-accessi") {
       const u = await getUser(String(body.user_id || ""));
       const email = String(u.email || "").toLowerCase();
-      const categorie = [...new Set((Array.isArray(body.categorie) ? body.categorie : []).map((c: unknown) => String(c)))]
-        .filter((c) => CATEGORIE.includes(c)).sort((a, b) => ORDINE_RUOLO.indexOf(a) - ORDINE_RUOLO.indexOf(b));
+      const cats = await categorieDb();
+      const categorie = categorieValide(body.categorie, cats);
       if (!categorie.length) return json({ error: "Scegli almeno una categoria" }, 400);
-      if (u.id === me.id && !categorie.includes("admin")) return json({ error: "Non puoi togliere a te stesso la categoria admin" }, 400);
+      if (u.id === me.id && ruoloDa(categorie, cats) !== "admin") return json({ error: "Non puoi togliere a te stesso una categoria admin" }, 400);
+      const parti = categorie.map((c) => cats.get(c).parte_da);
       const permessi = pulisciPermessi(body.permessi);
-      const codiceAgente = categorie.includes("agente") ? (String(body.codice_agente || "").trim() || null) : null;
-      const codiciEditore = categorie.includes("editore")
+      const codiceAgente = parti.includes("agente") ? (String(body.codice_agente || "").trim() || null) : null;
+      const codiciEditore = parti.includes("editore")
         ? [...new Set((Array.isArray(body.codici_editore) ? body.codici_editore : []).map((c: unknown) => String(c).trim()).filter(Boolean))]
         : [];
-      const codiceCliente = categorie.includes("libraio") ? (String(body.codice_cliente || "").trim() || null) : null;
+      const codiceCliente = parti.includes("libraio") ? (String(body.codice_cliente || "").trim() || null) : null;
 
       // collegamento agente: BookUp riconosce l'agente dall'email in agenti_pde
       if (codiceAgente) {
@@ -245,10 +346,10 @@ Deno.serve(async (req: Request) => {
       }, { onConflict: "user_id" });
       if (eAcc) return json({ error: "utenti_accessi: " + eAcc.message }, 400);
 
-      // app_metadata: ruolo principale e sezioni BookUp riservate concesse (le legge BookUp)
-      const ruolo = categorie[0];
-      const bookupSezioni = categorie.includes("agente") && !categorie.includes("admin")
-        ? SEZIONI_BOOKUP.filter((s) => permessi[BOOKUP + "#" + s] === true) : [];
+      // app_metadata: ruolo (dalla predefinita da cui partono le categorie) e sezioni BookUp riservate concesse
+      // con le spunte o con le basi delle sue categorie (le legge BookUp)
+      const ruolo = ruoloDa(categorie, cats);
+      const bookupSezioni = bookupSezioniDi(categorie, permessi, cats);
       const md = { ...(u.app_metadata || {}), role: ruolo, bookup_sezioni: bookupSezioni };
       const { error: eU } = await admin.auth.admin.updateUserById(u.id, {
         app_metadata: md, user_metadata: { ...(u.user_metadata || {}), role: ruolo },
@@ -284,15 +385,15 @@ Deno.serve(async (req: Request) => {
     if (action === "create-user") {
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const categorie = [...new Set((Array.isArray(body.categorie) ? body.categorie : [body.ruolo]).map((c: unknown) => String(c || "")))]
-        .filter((c) => CATEGORIE.includes(c)).sort((a, b) => ORDINE_RUOLO.indexOf(a) - ORDINE_RUOLO.indexOf(b));
+      const cats = await categorieDb();
+      const categorie = categorieValide(Array.isArray(body.categorie) ? body.categorie : [body.ruolo], cats);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Email non valida" }, 400);
       if (password.length < 8) return json({ error: "La password deve avere almeno 8 caratteri" }, 400);
       if (!categorie.length) return json({ error: "Scegli la categoria" }, 400);
-      const ruolo = categorie[0];
+      const ruolo = ruoloDa(categorie, cats);
       const { data, error } = await admin.auth.admin.createUser({
         email, password, email_confirm: true,
-        app_metadata: { role: ruolo },
+        app_metadata: { role: ruolo, bookup_sezioni: bookupSezioniDi(categorie, {}, cats) },
         user_metadata: { role: ruolo },
       });
       if (error) {
