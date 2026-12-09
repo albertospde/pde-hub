@@ -1,4 +1,15 @@
-const RESEND_KEY = '<REDACTED_SECRET>';
+// Promemoria presenze (Planning PDE) via Resend.
+// La chiave Resend NON sta nel codice: si legge da public.app_secrets (name = 'resend_api_key'),
+// leggibile solo con la service role. Per cambiarla:
+//   update public.app_secrets set value = '<nuova chiave>' where name = 'resend_api_key';
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+async function chiaveResend(): Promise<string> {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data, error } = await admin.from("app_secrets").select("value").eq("name", "resend_api_key").maybeSingle();
+  if (error || !data?.value) throw new Error("Chiave Resend non trovata in app_secrets");
+  return data.value;
+}
 
 const EMAILS = [
   'emidio.portelli@pde.it',
@@ -29,7 +40,7 @@ Deno.serve(async () => {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${RESEND_KEY}`,
+      'Authorization': `Bearer ${await chiaveResend()}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({

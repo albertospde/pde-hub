@@ -420,7 +420,7 @@ const N = [
   {id:"f_rpnsync", col:4, g:"Ponte RPN", label:"rpn-sync", sub:"v97 · funzione madre", who:[],
    desc:"La funzione più usata: autenticazione RPN, prenotazioni, ordini di rifornimento con instradamento automatico per editore sulle utenze PDE / PDE Service, verifica ordini righe e dettaglio sul portale Messaggerie. Workaround TLS per la catena Sectigo incompleta di RPN."},
   {id:"f_rpntrasm", col:4, g:"Ponte RPN", label:"rpn-trasmissione", sub:"trasmissione titoli", who:[],
-   desc:"Trasmissione dei titoli/prenotazioni da BookUp verso RPN, con log ed esclusioni (trasm_titoli_log, trasm_titoli_esclusi)."},
+   desc:"Trasmissione dei titoli/prenotazioni da BookUp verso RPN, con log ed esclusioni (trasm_titoli_log, trasm_titoli_esclusi). Dal 9/12/2026 passa a RPN anche l'anno del lancio (lancio_year): a dicembre i primi lanci dell'anno dopo."},
   {id:"f_cedola", col:4, g:"Ponte RPN", label:"rpn-cedola-sync", sub:"+ titoli-cedola · titoli-storico", who:[],
    desc:"Pubblica una cedola di Giro Manager su RPN (preview → apply → activate). rpn-titoli-cedola e rpn-titoli-storico leggono l'elenco completo dei titoli di una cedola, anche chiusa."},
   {id:"f_terne", col:4, g:"Ponte RPN", label:"rpn-terne-sync", sub:"+ clienti-sync · obiettivi", who:[],
@@ -433,6 +433,8 @@ const N = [
    desc:"Dal BatchID restituito da /ordini/order recupera il numero d'ordine interno Messaggerie (ReservationApi/GetOrderId, con header anti-forgery)."},
   {id:"f_sftp", col:4, g:"Ponte Messaggerie", label:"sftp-messaggerie", sub:"+ msg-import-automatico", who:[],
    desc:"Scarica ogni mattina i file dall'SFTP di Messaggerie e li importa (PPSVMAGG, PPSVMAFR). Sorgente in GIRO MANAGER/supabase/functions."},
+  {id:"f_ouinvio", col:4, g:"Ponte Messaggerie", label:"ordini-urgenti-invio", sub:"tassative · 11:31 e 15:31", st:"arriva", who:[],
+   desc:"Dal 9/12/2026: invio automatico degli ordini urgenti (tassative) di BookUp. pg_cron ordini-urgenti-invio, lun-ven (festivi esclusi), alle 11:31 e 15:31 ora di Roma: prende le richieste di ordini_urgenti non esportate, costruisce l'Excel tracciato 063 (SA38, stesso di Esporta Excel tassative, mail A = servizioclienti@pde.it) e lo manda via Resend a ufficio.gestione.ordini@meli.it con le copie; poi le segna esportate (esportato_da = automatico). Se il turno è già stato estratto a mano non fa nulla. Impostazioni in ou_invio_auto (modo prova / reale / spento: in prova la mail va solo ad Alberto e non segna nulla), registro in ou_invio_auto_log, avviso ad Alberto se fallisce. Chiave Resend in app_secrets.resend_api_key. Sorgente in BOOKUP/supabase/functions."},
   {id:"f_impegnato", col:4, g:"Ponte Messaggerie", label:"impegnato-sync", sub:"portafoglio ordini · mattino", who:[],
    desc:"Ogni mattina presto (pg_cron impegnato-mattino, ogni 3 minuti tra le 4 e le 6) legge con l'utenza condivisa il portafoglio ordini Messaggerie degli ultimi 100 giorni e lo salva in msg_impegnato (con lo stato di consegna), msg_impegnato_righe (dettaglio per EAN e cliente, 2 giorni) e msg_prenotato_titoli (prenotato titolo per titolo, 7 giorni). Dato fisso per la giornata in PDE Analisi. Sorgente in PDE ANALISI/supabase/functions."},
   {id:"f_rese", col:4, g:"Ponte Messaggerie", label:"rese-sync", sub:"Rese Digital · non più usata", who:[], st:"legacy",
@@ -447,6 +449,8 @@ const N = [
    desc:"Prepara il feed del lancio della settimana per PDE Settimana."},
   {id:"f_tumail", col:4, g:"Servizi", label:"ticketup-mail", sub:"notifiche ticket", st:"arriva", who:[],
    desc:"Manda le mail di TicketUp (chiave Resend tra i segreti del progetto)."},
+  {id:"f_presenze", col:4, g:"Servizi", label:"smooth-endpoint", sub:"promemoria presenze", who:[],
+   desc:"Manda a 22 colleghi la mail \"compila le presenze per la prossima settimana\" (Planning PDE) via Resend, da noreply@pde.it. Dal 9/12/2026 la chiave Resend non è più nel codice: la legge da app_secrets.resend_api_key. Chi la chiama non è nel codice delle app."},
   {id:"f_recup", col:4, g:"Servizi", label:"recupera-credenziali", sub:"progetto legacy", st:"legacy", who:[],
    desc:"Funzione di PDE Libra sul vecchio progetto ORDINI LIBRAI."},
 
@@ -535,6 +539,9 @@ const E = [
   ["f_giro","x_rpn","esterno","prenotato"],["f_giro","x_meli","esterno","lanci"],
   ["f_ou","x_meli","esterno","titoli · disponibilità"],["f_cond","x_meli","esterno"],["f_rifid","x_meli","esterno"],
   ["f_sftp","x_sftp","esterno","download"],["f_cop","x_cover","esterno"],["f_tumail","x_resend","esterno","",{dashed:true}],
+  ["sb_cron","f_ouinvio","auto","11:31 · 15:31"],["f_ouinvio","sb_db","dati","ordini_urgenti · ou_invio_auto"],
+  ["f_ouinvio","x_resend","esterno","mail con Excel"],["f_ouinvio","x_meli","esterno","ordini urgenti via mail",{dashed:true}],
+  ["f_presenze","x_resend","esterno","promemoria"],["f_presenze","planning","link","link nella mail"],
 
   // automazioni
   ["a_prenot","f_giro","auto","ogni notte"],
