@@ -348,8 +348,8 @@ const N = [
    tab:["ordini_urgenti","ordini_sospesi","anagrafiche_clienti","titoli","titoli_manuali","prenotazioni_manuali","materiali_pdf","trasm_titoli_log","rifornimento_trasmessi","titoli_novita"],
    fn:["rpn-sync","rpn-trasmissione","ou-titoli","condizioni-librai","giro-prenotato-sync","rpn-clienti-sync"]},
   {id:"analisi", col:2, g:"Tool interni", label:"PDE Analisi", sub:"dati Messaggerie", who:["gest"], url:"https://albertospde.github.io/pde-analisi/",
-   desc:"Fornito, reso e venduto per giorno, editore, titolo, cliente e canale dai file Messaggerie PPSVMAGG (giornalieri) e PPSVMAFR (mensili). Nella tabella Titoli anche il sell-out Arianna + Amazon del periodo (msg_sellout_titoli) e GfK. Accesso solo UTENTI_AMMESSI / _is_admin_pde().",
-   tab:["msg_movimenti","msg_titoli","msg_importazioni","msg_sellout_giorno","sftp_file","sftp_config","sftp_scelte","sftp_esecuzioni"], fn:["sftp-messaggerie"],
+   desc:"Fornito, reso e venduto per giorno, editore, titolo, cliente e canale dai file Messaggerie PPSVMAGG (giornalieri) e PPSVMAFR (mensili). Nella tabella Titoli anche il sell-out Arianna + Amazon del periodo (msg_sellout_titoli) e GfK. Sotto il grafico fornito/reso: Impegnato (portafoglio ordini Messaggerie del mattino, avanzamento per stato e prenotato per stato del titolo) e Rese in lavorazione (Rese Digital: da approvare, approvate, aperte). Accesso solo UTENTI_AMMESSI / _is_admin_pde().",
+   tab:["msg_movimenti","msg_titoli","msg_importazioni","msg_sellout_giorno","msg_impegnato","msg_prenotato_titoli","msg_rese","msg_rese_editori","sftp_file","sftp_config","sftp_scelte","sftp_esecuzioni"], fn:["sftp-messaggerie","impegnato-sync","rese-sync"],
    extra:"Attenzione: DB MICRO condiviso, mai lavori pesanti di giorno."},
   {id:"publisher", col:2, g:"Tool interni", label:"BookUp Publisher Edition", sub:"portale editori", who:["gest","editori"], url:"https://albertospde.github.io/pde-hub/publisher/",
    desc:"Lato editore: giri e dettaglio, clienti e mesi, copertura agenti, cerca librerie, fatture e pagamenti, GfK (mercato e ranking), sell-out Arianna + Amazon in Panoramica (ed_sellout, da Tableau), collane, logo, delegazioni, proposte di eventi, materiali dei giri (bucket ed-materiali → Materiali giri di BookUp). Usa il kit pde-accesso.js del Hub: con la sessione del Hub entra senza login; con \"Vedi come Editore\" (?pde_simula=editori) un gestore la vede come un editore, sezioni admin nascoste. Sviluppo in APP EDITORE, copia pubblicata in PDE HUB/publisher.",
@@ -431,6 +431,10 @@ const N = [
    desc:"Dal BatchID restituito da /ordini/order recupera il numero d'ordine interno Messaggerie (ReservationApi/GetOrderId, con header anti-forgery)."},
   {id:"f_sftp", col:4, g:"Ponte Messaggerie", label:"sftp-messaggerie", sub:"+ msg-import-automatico", who:[],
    desc:"Scarica ogni mattina i file dall'SFTP di Messaggerie e li importa (PPSVMAGG, PPSVMAFR). Sorgente in GIRO MANAGER/supabase/functions."},
+  {id:"f_impegnato", col:4, g:"Ponte Messaggerie", label:"impegnato-sync", sub:"portafoglio ordini · mattino", who:[],
+   desc:"Ogni mattina presto (pg_cron impegnato-mattino, ogni 3 minuti tra le 4 e le 6) legge con l'utenza condivisa il portafoglio ordini Messaggerie degli ultimi 100 giorni e lo salva in msg_impegnato (con lo stato di consegna) e msg_prenotato_titoli (prenotato titolo per titolo, 7 giorni). Dato fisso per la giornata in PDE Analisi. Sorgente in PDE ANALISI/supabase/functions."},
+  {id:"f_rese", col:4, g:"Ponte Messaggerie", label:"rese-sync", sub:"Rese Digital · solo lettura", who:[],
+   desc:"Legge Rese Digital di Messaggerie (la stessa pagina di BookUp → Autorizza rese) a pezzi: rese create negli ultimi 30 giorni, stati da approvare, approvate, aperte, congelate e accettate (le lavorate no), con copie e valore per editore per quelle da approvare e approvate. Scrive msg_rese e msg_rese_editori. pg_cron rese-avvio ogni ora e rese-prosegui ogni 3 minuti finché il giro non è finito. Sorgente in PDE ANALISI/supabase/functions."},
   {id:"f_giro", col:4, g:"Giro", label:"giro-prenotato-sync", sub:"+ giro-lanci-sync", who:[],
    desc:"Scarica il prenotato da RPN per il Fine Giro e sincronizza i lanci settimanali. Chiamata da Giro Manager, da BookUp e dal workflow notturno."},
   {id:"f_hubut", col:4, g:"Servizi", label:"hub-utenti", sub:"+ hub-primo-accesso", who:[],
@@ -505,6 +509,9 @@ const E = [
   ["bookup","f_giro","funzione"],["bookup","f_terne","funzione","clienti"],
   ["giro","f_giro","funzione"],["giro","f_cedola","funzione","pubblica cedola"],["giro","f_terne","funzione","terne"],["giro","f_sftp","funzione","modulo SFTP"],
   ["analisi","f_sftp","funzione","file del mattino"],
+  ["analisi","f_impegnato","funzione","impegnato"],["analisi","f_rese","funzione","rese in lavorazione"],
+  ["sb_cron","f_impegnato","auto","mattino 4-6"],["sb_cron","f_rese","auto","ogni ora + 3 min"],
+  ["f_impegnato","x_meli","esterno","portafoglio ordini"],["f_rese","x_meli","esterno","Rese Digital"],
   ["publisher","f_ou","funzione","consultazione titoli"],
   ["condizioni","f_rpnsync","funzione"],["festival","f_rpnsync","funzione","ordini"],["festival","f_rifid","funzione","n° ordine"],
   ["libra","f_rpnsync","funzione"],["libra","f_recup","funzione","",{dashed:true}],
@@ -515,7 +522,7 @@ const E = [
   ["festival","x_outlook","esterno","bozza .eml"],
 
   // motori → DB / auth
-  ...["f_rpnsync","f_rpntrasm","f_cedola","f_terne","f_cond","f_sftp","f_giro","f_sfondo"].map(f=>[f,"sb_db","dati","scrive"]),
+  ...["f_rpnsync","f_rpntrasm","f_cedola","f_terne","f_cond","f_sftp","f_impegnato","f_rese","f_giro","f_sfondo"].map(f=>[f,"sb_db","dati","scrive"]),
   ["f_hubut","sb_auth","auth","utenti e ruoli"],
   ["f_recup","sb_legacy","dati","",{dashed:true}],
   ["sb_cron","f_terne","auto","01:30 clienti"],["sb_cron","f_cedola","auto","01:17 retry"],
@@ -643,6 +650,7 @@ N.forEach(n=>{
   }else if(!n.ext && n.col===2){
     el("circle",{cx:n.w-14,cy:14,r:4,fill:"var(--live)",class:"dot"},g);
   }
+  if(typeof n.g==="string") n.gruppo=n.g;   // n.g diventa l'elemento SVG: il nome del gruppo resta in n.gruppo
   n.g=g;
   g.addEventListener("click",ev=>{ev.stopPropagation(); select(n.id);});
   g.addEventListener("keydown",ev=>{ if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(n.id);} });
@@ -737,7 +745,7 @@ const KICK = ["Destinatario","Ingresso","App","Supabase","Motore","Sistema ester
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function showPanel(n,es){
   const st = n.st||(n.ext?null:"live");
-  $("#p-kicker").textContent = (n.id.startsWith("a_")?"Automazione":KICK[n.col]) + (n.g?" · "+n.g:"");
+  $("#p-kicker").textContent = (n.id.startsWith("a_")?"Automazione":KICK[n.col]) + (n.gruppo?" · "+n.gruppo:"");
   $("#p-title").textContent = n.label;
   $("#p-sub").textContent = n.sub||"";
   let h="";
@@ -769,7 +777,7 @@ $("#p-close").addEventListener("click",()=>{ clearSel(); Object.entries(audChips
 function cerca(v){
   const q=v.trim().toLowerCase();
   if(!q){ clearSel(); return; }
-  const hits=N.filter(n=>[n.label,n.sub,n.desc,(n.tab||[]).join(" "),(n.fn||[]).join(" "),n.g].join(" ").toLowerCase().includes(q));
+  const hits=N.filter(n=>[n.label,n.sub,n.desc,(n.tab||[]).join(" "),(n.fn||[]).join(" "),n.gruppo].join(" ").toLowerCase().includes(q));
   $("#panel").hidden=true;
   world.classList.add("dim");
   const hs=new Set(hits.map(h=>h.id));
