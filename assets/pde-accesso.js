@@ -171,8 +171,32 @@
     try { document.dispatchEvent(new CustomEvent('pde-accesso', { detail: { gruppo, simula, abilitato: ok } })); } catch (e) {}
   }
 
-  controlla();
+  // Sessione salvata ma non più valida (utente bloccato o cancellato, rinnovo fallito): il login torna visibile,
+  // invece di restare nascosto davanti a una pagina vuota. Le app possono anche chiamare PDE_ACCESSO.mostraLogin().
+  api.mostraLogin = () => { document.documentElement.classList.remove('pde-sessione'); api.sessioneValida = false; togliPopup(); };
+  let verificato = null;
+  async function verificaSessione() {
+    const sess = leggiSessione();
+    if (!sess || !sess.access_token || !sess.user) return;
+    const scaduta = (sess.expires_at || 0) * 1000 < Date.now();
+    if (scaduta) {
+      // l'app di solito la rinnova da sola: se dopo 2 minuti è ancora scaduta, il rinnovo non è riuscito
+      if ((sess.expires_at || 0) * 1000 < Date.now() - 120000) api.mostraLogin();
+      return;
+    }
+    if (verificato === sess.access_token) return;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + sess.access_token } });
+      if (r.status === 401 || r.status === 403) {
+        verificato = sess.access_token;   // non si richiede di nuovo a ogni giro
+        if ((leggiSessione() || {}).access_token === sess.access_token) api.mostraLogin();
+      }
+      else if (r.ok) { verificato = sess.access_token; api.sessioneValida = true; }
+    } catch (e) { /* rete assente: non si decide nulla */ }
+  }
+
+  controlla().then(verificaSessione);
   // login fatto dentro l'app, uscita o cambio account in un'altra scheda: si ricontrolla
   window.addEventListener('storage', e => { if (e.key === CHIAVE_SESSIONE) controlla(); });
-  setInterval(controlla, 2000);
+  setInterval(() => { controlla(); verificaSessione(); }, 2000);
 })();

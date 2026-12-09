@@ -1038,6 +1038,9 @@ body.puo-simulare .sim-select { display: inline-flex; }
 .sim-select svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
 .sim-select select { font: inherit; color: inherit; background: transparent; border: 0; outline: 0; cursor: pointer; padding: 4px 6px; max-width: 160px; }
 .sim-select select option { color: #16204a; background: #fff; }
+/* "Vedi come Editore": gli editori non usano il Hub, si vede solo la card di Publisher Edition */
+body.sim-editore .card-app:not([href="https://albertospde.github.io/pde-hub/publisher/"]), body.sim-editore .card-ext, body.sim-editore .card-download { display: none !important; }
+body.sim-editore .card-app[href="https://albertospde.github.io/pde-hub/publisher/"] { display: flex !important; }
 body.in-simulazione .sim-select { background: linear-gradient(135deg, #c2410c, #f59e0b); border-color: transparent; color: #fff; }
 @media (max-width: 700px) { .sim-lbl { display: none; } }
 /* "Chi vede cosa": pulsante in alto, solo per i gestori in data-solo-per */
@@ -1204,7 +1207,7 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
           <option value="">Me (gestore)</option>
           <option value="team">Team PDE</option>
           <option value="agenti">Agente</option>
-          <option value="editori" disabled>Editore · non ancora attivo</option>
+          <option value="editori">Editore (Publisher) · non ancora attivo</option>
           <option value="librai" disabled>Libraio · non ancora attivo</option>
         </select>
       </label>
@@ -1757,22 +1760,43 @@ async function aggVersione(url){
     return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null;
   } catch (e) { return null; } // app su altri domini o rete assente: si salta
 }
+// Su GitHub Pages l'ETag cambia per TUTTI i file del repo a ogni pubblicazione (es. un push di Publisher o Parking
+// cambia anche quello del Hub). Quindi l'ETag è solo il primo controllo, leggero: quando cambia si scarica la pagina
+// e si confronta l'impronta (SHA-256) del contenuto; l'avviso compare solo se il contenuto è davvero diverso.
+async function aggImpronta(url){
+  try {
+    const r = await fetch(url.split('#')[0], { cache: 'no-store' });
+    if (!r.ok) return null;
+    const h = await crypto.subtle.digest('SHA-256', await r.arrayBuffer());
+    return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return null; }
+}
+// v = ETag salvato, h = impronta salvata. Restituisce true se il contenuto è cambiato.
+async function aggCambiata(url, stato){
+  const v = await aggVersione(url);
+  if (!v || v === stato.v) return false;
+  stato.v = v;                                   // ETag nuovo: non si riscarica più finché non cambia di nuovo
+  const h = await aggImpronta(url);
+  if (!h) return false;
+  if (!stato.h) { stato.h = h; return false; }
+  return h !== stato.h;
+}
 async function aggSegnaVersione(url){
   const tab = openTabs[url];
   if (!tab || url === USERS_TAB_KEY) return;
-  tab.versione = await aggVersione(url);
+  const v = await aggVersione(url);
+  tab.stato = v ? { v, h: await aggImpronta(url) } : null;   // app su altri domini: niente controllo
   tab.nuova = false;
   tab.tabEl.classList.remove('nuova-versione');
   aggMostra();
 }
 async function aggControlla(){
   const urlHub = location.href.split('#')[0].split('?')[0];
-  const vHub = await aggVersione(urlHub);
-  if (vHub) { if (agg.hub == null) agg.hub = vHub; else if (vHub !== agg.hub) agg.hubNuova = true; }
+  if (!agg.hub) { const v = await aggVersione(urlHub); if (v) agg.hub = { v, h: await aggImpronta(urlHub) }; }
+  else if (!agg.hubNuova && await aggCambiata(urlHub, agg.hub)) agg.hubNuova = true;
   for (const [url, tab] of Object.entries(openTabs)) {
-    if (url === USERS_TAB_KEY || !tab.versione) continue;
-    const v = await aggVersione(url);
-    if (v && v !== tab.versione) { tab.nuova = true; tab.tabEl.classList.add('nuova-versione'); }
+    if (url === USERS_TAB_KEY || !tab.stato || tab.nuova) continue;
+    if (await aggCambiata(url, tab.stato)) { tab.nuova = true; tab.tabEl.classList.add('nuova-versione'); }
   }
   aggMostra();
 }
@@ -2455,7 +2479,7 @@ function hubApplicaVista(u){
   document.body.classList.toggle('vede-calendario', u.role === 'admin');
   // Permessi modificati con la matita in "Chi vede cosa" (tabella hub_permessi): per il gruppo dell'utente
   // una card si mostra (si) o si nasconde (no) anche contro la regola scritta nel codice. I gestori vedono sempre tutto.
-  const gruppo = u.gestore ? null : u.role === 'agente' ? 'agenti' : 'team';
+  const gruppo = u.gestore ? null : u.role === 'agente' ? 'agenti' : u.role === 'editore' ? 'editori' : 'team';
   document.querySelectorAll('.card-app[href], .card-ext[href], .card-download[href]').forEach(c => {
     c.classList.remove('perm-si', 'perm-no');
     const p = gruppo && hubPermessi.find(x => x.voce === c.getAttribute('href') && x.gruppo === gruppo);
@@ -2490,7 +2514,10 @@ async function hubPermessoSalva(voce, gruppo, valore){
 // Il Hub si mostra come lo vede un altro gruppo; le app aperte nelle schede ricevono ?pde_simula=<gruppo>
 // e lo applicano se lo supportano. I dati restano quelli del proprio account: è una prova di cosa si vede.
 const HUB_SIM_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
-const HUB_SIM = { team: { nome: 'Team PDE', role: 'admin' }, agenti: { nome: 'Agente', role: 'agente' } };
+// editori: non usano il Hub, entrano direttamente in Publisher Edition. Simulandoli, il Hub mostra solo quella card
+// e la apre in una scheda con ?pde_simula=editori (Publisher diventa vista editore, con la scelta dell'editore)
+const HUB_SIM = { team: { nome: 'Team PDE', role: 'admin' }, agenti: { nome: 'Agente', role: 'agente' }, editori: { nome: 'Editore', role: 'editore' } };
+const HUB_PUBLISHER = 'https://albertospde.github.io/pde-hub/publisher/';
 let hubSimulazione = null;
 function hubSimula(gruppo){
   if (!hubUtenteVero || !HUB_SIM_AMMESSI.includes(hubUtenteVero.email) || !HUB_SIM[gruppo]) return false;
@@ -2502,6 +2529,7 @@ function hubSimula(gruppo){
   document.body.classList.add('in-simulazione');
   document.getElementById('sim-nome').textContent = HUB_SIM[gruppo].nome;
   document.getElementById('sim-gruppo').value = gruppo;
+  document.body.classList.toggle('sim-editore', gruppo === 'editori');
   hubApplicaVista({ email: '', role: HUB_SIM[gruppo].role, gestore: false });
   // le schede aperte restano e si ricaricano in simulazione: così si vede anche il popup "Non sei abilitato"
   // delle app che quel gruppo non può usare (Gestione utenti, che non è un'app, si chiude)
@@ -2509,7 +2537,11 @@ function hubSimula(gruppo){
     if (u === USERS_TAB_KEY || !openTabs[u].iframeEl || openTabs[u].iframeEl.tagName !== 'IFRAME') closeTab({ stopPropagation(){} }, u);
     else openTabs[u].iframeEl.src = urlAggiornato(u);
   });
-  if (!activeTabUrl || !openTabs[activeTabUrl]) goHome();
+  if (gruppo === 'editori') {
+    const card = document.querySelector(`.card-app[href="${HUB_PUBLISHER}"]`);
+    if (card && !openTabs[HUB_PUBLISHER]) openAppTab({ preventDefault(){} }, card);
+    else if (openTabs[HUB_PUBLISHER]) switchTab(HUB_PUBLISHER);
+  } else if (!activeTabUrl || !openTabs[activeTabUrl]) goHome();
   if (hc.avviato) hcDisegna();
   return true;
 }
@@ -2517,7 +2549,7 @@ function hubSimulaEsci(){
   if (!hubSimulazione) return;
   hubSimulazione = null;
   try { sessionStorage.removeItem('hub-simula'); } catch (e) {}
-  document.body.classList.remove('in-simulazione');
+  document.body.classList.remove('in-simulazione', 'sim-editore');
   document.getElementById('sim-gruppo').value = '';
   hubApplicaVista(hubUtenteVero);
   Object.keys(openTabs).forEach(u => { const f = openTabs[u].iframeEl; if (f && f.tagName === 'IFRAME') f.src = urlAggiornato(u); });

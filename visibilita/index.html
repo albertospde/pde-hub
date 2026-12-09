@@ -403,7 +403,7 @@ function vistaGruppo(){
 
 // "Naviga come": il PDE Hub (pagina madre) si mostra come lo vede il gruppo scelto. Per ora Hub per Team e Agenti;
 // le app nelle schede ricevono ?pde_simula=<gruppo> e lo applicano quando lo supportano.
-const SIMULABILI = ['team', 'agenti'];
+const SIMULABILI = ['team', 'agenti', 'editori'];
 const hub = () => { try { return window.parent !== window && typeof window.parent.hubSimula === 'function' ? window.parent : null; } catch (e) { return null; } };
 function pulsanteNaviga(g){
   if (g.id === 'gest') return '';
