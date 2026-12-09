@@ -336,7 +336,7 @@ const N = [
   {id:"hub", col:1, g:"Porta d'ingresso", label:"PDE Hub", sub:"albertospde.github.io/pde-hub", big:true, who:["gest","team","agenti"],
    url:"https://albertospde.github.io/pde-hub/",
    desc:"Home unica del team: login Supabase condiviso con tutte le app, card per sezione, ogni app si apre in una scheda interna (iframe) con la sua tab. Filtra le card per ruolo (admin / agente / altro) e per email (data-solo-per). Tema chiaro/scuro, cambio password, gestione utenti per i gestori.",
-   fn:["hub-utenti","hub-primo-accesso"], extra:"Kit di accesso condiviso assets/pde-accesso.js (dic 2026): le app che lo collegano saltano il login se la sessione del Hub c'è già, mostrano il popup \"Non sei abilitato\" a chi non è nel gruppo giusto (regole + hub_permessi) e applicano ?pde_simula. Hosting: GitHub Pages (account albertospde), una repo per app. Link esterni nel Hub: GfK, RPN, Messaggerie, Zucchetti, template di upload RPN e MELI dal bucket Template."},
+   fn:["hub-utenti","hub-primo-accesso"], extra:"Kit di accesso condiviso assets/pde-accesso.js (dic 2026): le app che lo collegano saltano il login se la sessione del Hub c'è già, mostrano il popup \"Non sei abilitato\" a chi non è abilitato (regole del kit + basi delle categorie in hub_categorie + spunte della scheda in utenti_accessi) e applicano ?pde_simula. Hosting: GitHub Pages (account albertospde), una repo per app. Link esterni nel Hub: GfK, RPN, Messaggerie, Zucchetti, template di upload RPN e MELI dal bucket Template."},
 
   // ---- col 2: app
   {id:"giro", col:2, g:"Tool interni", label:"Giro Manager", sub:"React + Vite", who:ALL_INT, url:"https://albertospde.github.io/giro-manager/",
@@ -391,9 +391,9 @@ const N = [
    tab:["parking_calendario","parking_config"]},
 
   {id:"utenti", col:2, g:"Amministrazione", label:"Gestione utenti", sub:"pannello admin del Hub", who:["gest"],
-   desc:"Elenco utenti e scheda di ognuno (dic 2026): categorie (admin, agente, editore, libraio, anche più di una), collegamenti (codice agente → terne, editore → Publisher, codice cliente → Libra) e una spunta per ogni app e sezione, con Tutto / Niente / Default. Le spunte uguali al default della categoria non si salvano: in utenti_accessi restano solo le eccezioni. Poi password, flag gestore, primo accesso. Il ruolo (categoria principale) vive in app_metadata.role, il trigger trg_sync_ruolo_utente lo copia in user_metadata.",
+   desc:"Elenco utenti e scheda di ognuno (dic 2026): categorie (admin, agente, editore, libraio e quelle nuove create in \"Categorie e basi\", anche più di una), collegamenti (codice agente → terne, editore → Publisher, codice cliente → Libra) e una spunta per ogni app e sezione, con Tutto / Niente / Base. Le spunte uguali alla base delle categorie non si salvano: in utenti_accessi restano solo le eccezioni. \"Categorie e basi\": per ogni categoria la base, app per app e sezione per sezione (tabella hub_categorie), e categorie nuove che partono da una predefinita (ne prendono ruolo e collegamento). Poi password, flag gestore, primo accesso. Il ruolo (categoria principale) vive in app_metadata.role, il trigger trg_sync_ruolo_utente lo copia in user_metadata.",
    extra:"Le spunte le leggono il Hub (card), il kit assets/pde-accesso.js (apertura delle app e PDE_ACCESSO.puo per le sezioni) e Publisher (menu). BookUp per ora riceve le sezioni riservate degli agenti in app_metadata.bookup_sezioni; Events e Libra al prossimo giro.",
-   tab:["utenti_accessi","agenti_pde","ed_accessi","hub_permessi"], fn:["hub-utenti"]},
+   tab:["utenti_accessi","hub_categorie","agenti_pde","ed_accessi","ed_editori","ranking_editori"], fn:["hub-utenti"]},
   {id:"chivede", col:2, g:"Amministrazione", label:"Chi vede cosa", sub:"visibilità per gruppo", who:["gest"], url:"https://albertospde.github.io/pde-hub/visibilita/",
    desc:"Pulsante in alto nel Hub (solo Alberto, Elisa, Emidio). Tendina \"Visualizza come\": gestori, team, agenti, editori e librai (questi due in grigio, non ancora attivi) e cosa vede ognuno nel Hub, in BookUp, Publisher, Events e Libra; vista \"Confronta tutti\" a tabella. Tendina \"Vedi come\" nella barra del Hub (e pulsante \"Naviga come\" nella pagina) per Team, Agente o Editore: il Hub si mostra come lo vede quel gruppo (le app ricevono ?pde_simula=; con Editore resta solo Publisher, che si apre in vista editore). Le app col kit pde-accesso.js saltano il login con la sessione del Hub e lo rimostrano se la sessione non è più valida. Matita: dashboard dei permessi, le card del Hub per Team e Agenti si accendono/spengono e il Hub lo legge da hub_permessi. Il resto è scritto a mano come PDE Life: va aggiornato quando cambiano card, ruoli o sezioni riservate.", tab:["hub_permessi"]},
 
@@ -440,7 +440,7 @@ const N = [
   {id:"f_giro", col:4, g:"Giro", label:"giro-prenotato-sync", sub:"+ giro-lanci-sync", who:[],
    desc:"Scarica il prenotato da RPN per il Fine Giro e sincronizza i lanci settimanali. Chiamata da Giro Manager, da BookUp e dal workflow notturno."},
   {id:"f_hubut", col:4, g:"Servizi", label:"hub-utenti", sub:"+ hub-primo-accesso", who:[],
-   desc:"hub-utenti (v6, dic 2026): list, opzioni (agenti con conteggio terne via hub_conteggio_terne, editori di ed_editori), save-accessi (scheda: scrive utenti_accessi, collega agenti_pde.email e ed_accessi, allinea app_metadata.role e bookup_sezioni), set-password, create-user con categoria, set-gestore, set-primo-accesso (solo gestori). hub-primo-accesso: un agente mai entrato si imposta la password da solo, con la chiave anon. Le password non vengono mai lette."},
+   desc:"hub-utenti (v8, dic 2026): list, opzioni (agenti con conteggio terne via hub_conteggio_terne, editori promossi da ranking_editori + ed_editori, categorie), save-accessi (scheda: scrive utenti_accessi, collega agenti_pde.email e ed_accessi, aggiunge a ed_editori l'editore promosso assegnato, allinea app_metadata.role e bookup_sezioni), save-categoria e delete-categoria (hub_categorie: base di ogni categoria e categorie nuove che partono da una predefinita; riallinea bookup_sezioni), set-password, create-user con categoria, set-gestore, set-primo-accesso (solo gestori). hub-primo-accesso: un agente mai entrato si imposta la password da solo, con la chiave anon. Le password non vengono mai lette."},
   {id:"f_cop", col:4, g:"Servizi", label:"proxy-copertine", sub:"immagini per EAN", who:[],
    desc:"Proxy per scaricare le copertine dai siti che non permettono il caricamento diretto dal browser."},
   {id:"f_sfondo", col:4, g:"Servizi", label:"sfondo-feed", sub:"feed settimana", st:"arriva", who:[],
@@ -519,7 +519,7 @@ const E = [
   ["libra","f_rpnsync","funzione"],["libra","f_recup","funzione","",{dashed:true}],
   ["copertine","f_cop","funzione"],["newsweek","f_cop","funzione"],
   ["settimana","f_sfondo","funzione","",{dashed:true}],["ticketup","f_tumail","funzione","",{dashed:true}],
-  ["utenti","f_hubut","funzione","gestione utenti"],["f_hubut","sb_db","dati","utenti_accessi, agenti_pde, ed_accessi"],["hub","sb_db","dati","utenti_accessi (spunte)"],
+  ["utenti","f_hubut","funzione","gestione utenti"],["f_hubut","sb_db","dati","utenti_accessi, hub_categorie, agenti_pde, ed_accessi, ed_editori"],["hub","sb_db","dati","utenti_accessi (spunte), hub_categorie (basi)"],
   ["qdm","a_gfk","auto","⟳ Aggiorna da GfK"],
   ["festival","x_outlook","esterno","bozza .eml"],
 
