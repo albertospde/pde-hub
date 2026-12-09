@@ -1,4 +1,6 @@
-// Edge function "hub-utenti" (PDE Hub → pannello "Gestione utenti") — v6.
+// Edge function "hub-utenti" (PDE Hub → pannello "Gestione utenti") — v7.
+// v7: editori della scheda = tutti quelli promossi (ranking_editori, PDE Promozione); assegnandone uno nuovo
+//     lo si aggiunge a ed_editori, così Publisher lo apre.
 // Azioni: list, opzioni, save-accessi, set-password, create-user, set-gestore, set-primo-accesso
 //         (+ le vecchie set-role e set-bookup-sezioni, tenute per compatibilità).
 // Accesso solo a chi ha app_metadata.gestione_utenti = true (non modificabile dall'utente).
@@ -104,22 +106,45 @@ async function utenteCompleto(id: string) {
   return mapUser(u, (await accessiDi([id])).get(id));
 }
 
-// Elenchi per i collegamenti della scheda: agenti con le loro terne, editori dell'area editori
+// Elenchi per i collegamenti della scheda: agenti con le loro terne; editori = quelli promossi da PDE
+// (ranking_editori, promozione "PDE Promozione", attivi; più marchi sotto lo stesso codice) più quelli già nell'area editori
 async function opzioni() {
   const admin = adminClient();
-  const [ag, ed, terne] = await Promise.all([
+  const [ag, ed, rk, terne] = await Promise.all([
     admin.from("agenti_pde").select("codice_agente,nome,cognome,email,ruolo,attivo").not("codice_agente", "is", null),
-    admin.from("ed_editori").select("codice_editore,nome,attivo").order("nome"),
+    admin.from("ed_editori").select("codice_editore,nome,attivo"),
+    admin.from("ranking_editori").select("codice_editore,editore_nome").eq("promozione", "PDE Promozione").eq("attivo", true),
     admin.rpc("hub_conteggio_terne"),
   ]);
   if (ag.error) throw new Error("agenti_pde: " + ag.error.message);
   if (ed.error) throw new Error("ed_editori: " + ed.error.message);
+  if (rk.error) throw new Error("ranking_editori: " + rk.error.message);
   const conta = new Map((terne.data || []).map((t: any) => [String(t.agente_codice), t]));
   const agenti = (ag.data || []).map((a: any) => ({
     codice: a.codice_agente, nome: [a.cognome, a.nome].filter(Boolean).join(" "), email: a.email, ruolo: a.ruolo,
     attivo: a.attivo, editori: Number(conta.get(String(a.codice_agente))?.editori || 0), clienti: Number(conta.get(String(a.codice_agente))?.clienti || 0),
   })).sort((a: any, b: any) => a.nome.localeCompare(b.nome));
-  return { agenti, editori: ed.data || [] };
+  const marchi = marchiPromossi(rk.data || []);
+  const area = new Map((ed.data || []).map((e: any) => [e.codice_editore, e]));
+  const codici = new Set([...marchi.keys(), ...area.keys()]);
+  const editori = [...codici].map((c) => {
+    const m = marchi.get(c) || [], e = area.get(c);
+    return { codice_editore: c, nome: e ? e.nome : m[0], marchi: m, promosso: m.length > 0,
+      in_publisher: !!(e && e.attivo), attivo: e ? e.attivo : true };
+  }).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "it"));
+  return { agenti, editori };
+}
+// codice editore → marchi (il primo è il più corto, di solito il nome dell'editore: "ADELPHI" prima di "ADELPHI RAGAZZI")
+function marchiPromossi(righe: any[]) {
+  const m = new Map<string, string[]>();
+  for (const r of righe) {
+    const c = String(r.codice_editore || "").trim(), n = String(r.editore_nome || "").trim();
+    if (!c || !n) continue;
+    if (!m.has(c)) m.set(c, []);
+    if (!m.get(c)!.includes(n)) m.get(c)!.push(n);
+  }
+  m.forEach((l) => l.sort((a, b) => a.length - b.length || a.localeCompare(b)));
+  return m;
 }
 
 // ilike senza caratteri jolly: "_" e "%" delle email valgono come lettere
@@ -177,6 +202,26 @@ Deno.serve(async (req: Request) => {
           const { error: e2 } = await admin.from("agenti_pde").update({ email }).eq("id", a.id);
           if (e2) return json({ error: "agenti_pde: " + e2.message }, 400);
           console.log(`hub-utenti: agenti_pde ${codiceAgente} email ${a.email || "-"} → ${email} da ${me.email}`);
+        }
+      }
+      // editore promosso non ancora nell'area editori: si aggiunge (attivo) così Publisher lo riconosce;
+      // gfk_publisher dai marchi, perché le classifiche GfK lo trovino. Le vendite si calcolano dalla notte dopo.
+      if (codiciEditore.length) {
+        const { data: presenti } = await admin.from("ed_editori").select("codice_editore,attivo").in("codice_editore", codiciEditore);
+        const mancanti = codiciEditore.filter((c) => !(presenti || []).some((p: any) => p.codice_editore === c));
+        if (mancanti.length) {
+          const { data: rk } = await admin.from("ranking_editori").select("codice_editore,editore_nome").in("codice_editore", mancanti);
+          const marchi = marchiPromossi(rk || []);
+          for (const c of mancanti) {
+            const m = marchi.get(c);
+            if (!m) return json({ error: `Editore ${c} non trovato tra gli editori promossi` }, 400);
+            const { error } = await admin.from("ed_editori").insert({ codice_editore: c, nome: m[0], gfk_publisher: m, attivo: true });
+            if (error) return json({ error: "ed_editori: " + error.message }, 400);
+            console.log(`hub-utenti: editore ${c} ${m[0]} aggiunto all'area editori da ${me.email}`);
+          }
+        }
+        for (const p of presenti || []) {
+          if (!p.attivo) await admin.from("ed_editori").update({ attivo: true }).eq("codice_editore", p.codice_editore);
         }
       }
       // collegamento editore: Publisher legge ed_accessi (email → codice editore)

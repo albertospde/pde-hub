@@ -1016,6 +1016,9 @@ html[data-theme="light"] .users-tools input,
 html[data-theme="light"] .users-tools select,
 html[data-theme="light"] .role-select,
 html[data-theme="light"] .btn-sm:not(.primary) { background: #ffffff; }
+/* tendine di Gestione utenti e dei modali: opzioni sempre leggibili (nel tema chiaro il testo è blu scuro) */
+.users-panel select option, .modal-back select option { background: var(--blue-dark); color: #e8eaf8; }
+html[data-theme="light"] .users-panel select option, html[data-theme="light"] .modal-back select option { background: #ffffff; color: #16204a; }
 html[data-theme="light"] .users-toast { background: #ffffff; box-shadow: 0 10px 30px rgba(26,45,107,.18); }
 html[data-theme="light"] .role-agente { background: rgba(168,120,26,.10); border-color: rgba(168,120,26,.3); }
 
@@ -2498,9 +2501,11 @@ function disegnaCollegamenti() {
     parti.push(`<div><div class="field-label">Editore → dati di</div>
       <select class="field-input" onchange="sc.codice_editore=this.value;disegnaCollegamenti()">
         <option value="">— scegli l'editore —</option>
-        ${O.editori.map(x => `<option value="${escHtml(x.codice_editore)}" ${x.codice_editore === sc.codice_editore ? 'selected' : ''}>${escHtml(x.nome)} · ${escHtml(x.codice_editore)}${x.attivo ? '' : ' (non attivo)'}</option>`).join('')}
+        ${O.editori.map(x => `<option value="${escHtml(x.codice_editore)}" ${x.codice_editore === sc.codice_editore ? 'selected' : ''}>${escHtml(x.nome)} · ${escHtml(x.codice_editore)}${(x.marchi || []).length > 1 ? ' (' + escHtml(x.marchi.slice(1).join(', ')) + ')' : ''}${x.in_publisher ? '' : ' — nuovo in Publisher'}</option>`).join('')}
       </select>
-      <div class="nota">In Publisher Edition vede solo questo editore. Nell'elenco ci sono gli editori dell'area editori (${O.editori.length}).</div></div>`);
+      <div class="nota">${(() => { const e = O.editori.find(x => x.codice_editore === sc.codice_editore);
+        return e && !e.in_publisher ? 'Salvando, questo editore entra nell\'area editori di Publisher: i dati di vendita compaiono dalla notte dopo.'
+          : 'In Publisher Edition vede solo questo editore (con tutti i suoi marchi).'; })()} Nell'elenco: ${O.editori.filter(x => x.promosso).length} editori promossi da PDE.</div></div>`);
   }
   if (sc.categorie.includes('libraio')) {
     parti.push(`<div><div class="field-label">Libraio → cliente</div>
