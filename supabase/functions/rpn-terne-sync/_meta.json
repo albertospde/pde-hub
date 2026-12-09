@@ -1,0 +1,7 @@
+{
+  "slug": "rpn-terne-sync",
+  "name": "rpn-terne-sync",
+  "version": 1,
+  "verify_jwt": true,
+  "import_map": false
+}

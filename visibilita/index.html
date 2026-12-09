@@ -152,10 +152,10 @@ td .nota{display:block;font-size:11.5px;color:var(--fg-3)}
       <button type="button" class="matita" id="btn-modifica" aria-pressed="false">✏️ Modifica permessi</button>
     </div>
   </div>
-  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = eccezione rispetto alla regola di base, ↺ per toglierla. I gestori vedono sempre tutto. Le sezioni dentro BookUp, Publisher, Events e Libra restano in sola lettura finché quelle app non leggono questi permessi.</div>
+  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = eccezione rispetto alla regola di base, ↺ per toglierla. I gestori vedono sempre tutto. Qui si cambia la regola di un intero gruppo; per una sola persona usa le spunte della sua scheda in Gestione utenti, che vincono su queste.</div>
   <div class="pills" id="pills"></div>
   <div id="vista"></div>
-  <p class="piede">Aggiornata a mano il 3 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
+  <p class="piede">Questa pagina mostra le regole di base per gruppo: ogni utente può avere eccezioni personali (app e sezioni in più o in meno) nella sua scheda in Gestione utenti. Aggiornata a mano il 9 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
 </div>
 <div class="avviso" id="avviso" role="status"></div>
 <div class="riservato" id="riservato" hidden>
@@ -176,7 +176,7 @@ const GRUPPI = [
     desc: 'Vedono il calendario della home, le attività sul giorno e tutte le app interne, tranne quelle ancora in prova riservate ai gestori. In BookUp vedono tutte le sezioni.' },
   { id: 'agenti', nome: 'Agenti', breve: '18 account', attivo: true,
     chi: 'Agenti di vendita · ruolo agente',
-    desc: 'Primo accesso da soli (senza email). Nel Hub vedono solo BookUp e le piattaforme esterne. In BookUp vedono i dati delle loro terne (editori e clienti) e alcune sezioni in più solo se abilitate una per una da Gestione utenti → Sezioni BookUp.' },
+    desc: 'Primo accesso da soli (senza email). Nel Hub vedono solo BookUp e le piattaforme esterne. In BookUp vedono i dati delle loro terne (editori e clienti) e alcune sezioni in più solo se spuntate una per una nella loro scheda in Gestione utenti.' },
   { id: 'editori', nome: 'Editori', breve: 'non ancora attivo', attivo: false,
     chi: 'Editori clienti PDE · ognuno con il proprio account',
     desc: 'Useranno BookUp Publisher Edition, già pronta: ognuno vedrà solo i propri dati. Oggi la aprono solo i gestori; nessun account editore è stato ancora creato.' },
@@ -190,7 +190,7 @@ const G = Object.fromEntries(GRUPPI.map(g => [g.id, g]));
 const INT = { gest: 'si', team: 'si' };              // tutto il personale interno
 const TUTTI_HUB = { gest: 'si', team: 'si', agenti: 'si' };
 const SOLO_GEST = { gest: 'si' };
-const OPZ_AG = 'Solo se abilitata per quell\'agente da Gestione utenti → Sezioni BookUp';
+const OPZ_AG = 'Solo se spuntata nella scheda di quell\'agente in Gestione utenti';
 
 const APPS = [
   { id: 'hub', nome: 'PDE Hub', sub: 'la home di tutti', sez: [
@@ -245,15 +245,15 @@ const APPS = [
     { n: 'Inserisci e verifica novità', v: { gest: 'si', team: 'si', agenti: 'opz' },
       nota: { agenti: OPZ_AG + '. Anche abilitata, senza le schede Conversione e Duplica' } },
     { n: 'Trasmissione lancio novità', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
-    { n: 'Iscrizione titoli a lancio', v: INT },
+    { n: 'Iscrizione titoli a lancio', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
     { n: 'Inserisci rifornimenti', v: { gest: 'si', team: 'si', agenti: 'opz' },
       nota: { agenti: OPZ_AG + '. Ordinano con la loro utenza Messaggerie, solo per i loro clienti, senza upload massivo' } },
     { n: 'Consultazione ordini', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
-    { n: 'Cancella prenotazioni', v: INT },
-    { n: 'Autorizza rese', v: INT },
-    { n: 'Analisi inevasi', v: INT },
+    { n: 'Cancella prenotazioni', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
+    { n: 'Autorizza rese', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
+    { n: 'Analisi inevasi', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
     { n: 'Consultazione titoli', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo i titoli dei loro editori' } },
-    { n: 'Anagrafiche titoli', v: INT },
+    { n: 'Anagrafiche titoli', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
     { n: 'Verifica carichi', v: { gest: 'si', team: 'si', agenti: 'opz' }, nota: { agenti: OPZ_AG } },
     { n: 'Condizioni librai', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo per i loro clienti ed editori' } },
     { n: 'Ordini urgenti e sospesi', v: { gest: 'si', team: 'si', agenti: 'filtro' }, nota: { agenti: 'Solo i loro ordini e i loro sospesi' } },

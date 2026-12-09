@@ -788,8 +788,8 @@ Chart.register({
 function mk(id, cfg){ const el = document.getElementById(id); if (!el) return; const c = new Chart(el, cfg); CHARTS.push(c); return c; }
 const tickEur = { callback: v => eurK(v) };
 const tickNum = { callback: v => numK(v) };
-const ttEur = { callbacks: { label: c => ` ${c.dataset.label || c.label}: ${eur(c.parsed.y ?? c.parsed)}` } };
-const ttNum = { callbacks: { label: c => ` ${c.dataset.label || c.label}: ${num(c.parsed.y ?? c.parsed)}` } };
+const ttEur = { callbacks: { label: c => ttSo(c) || ` ${c.dataset.label || c.label}: ${eur(c.parsed.y ?? c.parsed)}` } };
+const ttNum = { callbacks: { label: c => ttSo(c) || ` ${c.dataset.label || c.label}: ${num(c.parsed.y ?? c.parsed)}` } };
 // Torta: mezza ciambella con il totale sotto l'arco e, sotto, la tabella con valori e percentuali (scelta dell'utente)
 Chart.register({
   id: 'semi',
@@ -1041,18 +1041,24 @@ function soSerie(){
   const g = R.sellout && R.sellout.dati_dal && R.sellout.giorni;
   if (!g || !g.length) return null;
   const pos = new Map(PER.chiavi.map((k, i) => [k, i]));
-  const s = PER.chiavi.map(() => 0), s1 = PER.chiavi.map(() => 0);
-  g.forEach(x => { const i = pos.get(chiaveDi(x.prima ? piuAnno(x.data) : x.data)); if (i != null) (x.prima ? s1 : s)[i] += VAL() ? +x.valore : +x.copie; });
+  const zeri = () => PER.chiavi.map(() => 0);
+  const c = zeri(), v = zeri(), c1 = zeri(), v1 = zeri();
+  g.forEach(x => { const i = pos.get(chiaveDi(x.prima ? piuAnno(x.data) : x.data)); if (i == null) return;
+    (x.prima ? c1 : c)[i] += +x.copie; (x.prima ? v1 : v)[i] += +x.valore; });
   // i periodi prima dell'inizio dei dati e dopo l'ultimo giorno caricato restano vuoti, non a zero
-  const dal = R.sellout.dati_dal, al = R.sellout.dati_al;
-  return { s: s.map((v, i) => PER.chiavi[i] < chiaveDi(dal) || PER.chiavi[i] > al ? null : v), s1 };
+  const dal = R.sellout.dati_dal, al = R.sellout.dati_al, fuori = i => PER.chiavi[i] < chiaveDi(dal) || PER.chiavi[i] > al;
+  const s = (VAL() ? v : c).map((x, i) => fuori(i) ? null : x), s1 = VAL() ? v1 : c1;
+  return { s, s1, c, v, c1, v1 };
 }
-// Linee del sellout da aggiungere a un grafico per periodo: quest'anno pieno, l'anno prima tratteggiato
+// Linee del sellout da aggiungere a un grafico per periodo: quest'anno pieno, l'anno prima tratteggiato.
+// Nel riquadro al passaggio del mouse sempre valore e copie (soV, soC: vedi ttEur/ttNum)
 function datiSo(s){
   const x = soSerie(); if (!x) return [];
-  return [linea(`Sellout ${PER.Y}`, x.s, s[2], { borderWidth: 3, pointRadius: 3, spanGaps: false }),
-    linea(`Sellout ${PER.Y - 1}`, x.s1.map(v => v || null), s[2] + '99', { borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, spanGaps: true })];
+  return [linea(`Sellout ${PER.Y}`, x.s, s[2], { borderWidth: 3, pointRadius: 3, spanGaps: false, soV: x.v, soC: x.c }),
+    linea(`Sellout ${PER.Y - 1}`, x.s1.map(v => v || null), s[2] + '99', { borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, spanGaps: true, soV: x.v1, soC: x.c1 })];
 }
+// Riquadro di un punto del sellout: valore e copie insieme
+const ttSo = c => c.dataset.soV ? ` ${c.dataset.label}: ${eur(c.dataset.soV[c.dataIndex] || 0)} · ${num(c.dataset.soC[c.dataIndex] || 0)} copie` : null;
 const etiSo = (testo = 'Sellout') => `<span class="so-info" role="button" tabindex="0" title="Dati Arianna + Amazon">${testo}</span>`;
 function mostraSoInfo(el){
   document.querySelector('.so-pop')?.remove();
@@ -1465,7 +1471,8 @@ function righeTitoli(L, ordine){
   const pos = new Map(ordine.map((t, i) => [t.ean, i + 1]));
   return L.map(t => {
     const f = tM(t), f1 = tM1(t), so = soTit(t.ean);
-    const soCella = !so ? '—' : so.copie || so.copie1 ? `${num(+so.copie)}${+so.copie1 ? `<div class="small">${delta(+so.copie, +so.copie1)}</div>` : ''}` : '<span class="muted">0</span>';
+    // sellout del titolo: copie e valore (a prezzo di copertina), sotto la variazione sull'anno prima
+    const soCella = !so ? '—' : so.copie || so.copie1 ? `${num(+so.copie)} copie<div class="small">${t.prezzo ? eur(+so.copie * +t.prezzo) : '—'}</div>${+so.copie1 ? `<div class="small">${delta(+so.copie, +so.copie1)}</div>` : ''}` : '<span class="muted">0</span>';
     return `<tr class="riga-tit" data-ean="${esc(t.ean)}" tabindex="0" title="Apri la scheda del titolo"><td class="muted">${pos.get(t.ean)}</td><td><div class="con-cop">${cop(t.ean)}<div><div class="t-tit">${esc(titleCase(t.titolo))}</div><div class="t-sub">EAN ${esc(t.ean)}${t.collana ? ' · ' + esc(nomeCollana(t.collana)) : ''}${t.novita ? ' · <span class="pill info">Rifornimento da novità</span>' : ''}</div></div></div></td>
       <td class="small">${esc(genereDi(t.ean) || '—')}</td><td class="small">${t.uscita ? fData(pd(t.uscita)) : '—'}</td>${t.soloSo
         ? '<td class="r muted">—</td><td class="r muted">—</td><td class="r"><span class="pill mut">senza fornito</span></td><td class="r">—</td>'
@@ -1510,8 +1517,8 @@ async function apriSchedaTitolo(ean){
     <p class="note">${PER.etichetta}, per ${PER.granaNome}. ${etiSo()}: copie vendute in cassa${cop0 ? `, dati dal ${fData(pd(R.sellout.dati_dal))} al ${fData(pd(R.sellout.dati_al))}` : ''}. Il venduto è per tutto il periodo, anche prima di quella data.</p>`;
   const s = SER();
   grafico = new Chart(m.querySelector('#c-st'), { type: 'bar', data: { labels: PER.labels, datasets: [
-      barre(`Sellout ${Y}`, so, s[2]),
-      linea(`Sellout ${Y - 1}`, so1.map(x => x || null), css('--prev'), { borderDash: [5, 4], spanGaps: true })] },
+      barre(`Sellout ${Y}`, so, s[2], { soC: so, soV: so.map(x => x * (+t.prezzo || 0)) }),
+      linea(`Sellout ${Y - 1}`, so1.map(x => x || null), css('--prev'), { borderDash: [5, 4], spanGaps: true, soC: so1, soV: so1.map(x => x * (+t.prezzo || 0)) })] },
     options: lineOpts(tickNum, ttNum) });
 }
 
@@ -3367,10 +3374,17 @@ const MENU = [
   { id: 'eventi', l: 'Eventi', ic: 'cal', a: ['#16b3c9', '#0a7f91'] },
   { id: 'materiali', l: 'Materiali giri', ic: 'up', a: ['#7c4dbe', '#552f94'] },
 ];
+// Sezioni spuntate nella scheda utente del Hub (kit pde-accesso: PDE_ACCESSO.puo). Il personale PDE le vede tutte.
+const puoSez = id => ADMIN() || !window.PDE_ACCESSO || !window.PDE_ACCESSO.puo || window.PDE_ACCESSO.puo(id);
+// voci del menu visibili: sezioni ammesse, e i titoli di gruppo solo se sotto c'è almeno una voce
+function vociMenu(){
+  const ok = MENU.filter(m => m.g || ((!m.admin || ADMIN()) && puoSez(m.id)));
+  return ok.filter((m, i) => !m.g || (ok[i + 1] && !ok[i + 1].g));
+}
 function disegnaMenu(attiva){
   const nav = $('#nav'), pos = nav.scrollTop;   // il menu si ridisegna: resta dov'era
   setTimeout(() => { nav.scrollTop = pos; });
-  nav.innerHTML = MENU.filter(m => !m.admin || ADMIN()).map(m => m.g ? `<span class="nav-g">${m.g}</span>` : `<a href="#${m.id}" class="${m.id === attiva ? 'active' : ''}" style="--a1:${m.a[0]};--a2:${m.a[1]}">
+  nav.innerHTML = vociMenu().map(m => m.g ? `<span class="nav-g">${m.g}</span>` : `<a href="#${m.id}" class="${m.id === attiva ? 'active' : ''}" style="--a1:${m.a[0]};--a2:${m.a[1]}">
     <span class="ic"><svg viewBox="0 0 24 24">${IC[m.ic]}</svg></span><span>${m.l}</span>${S[m.id]?.demo ? '<span class="tag-demo">esempio</span>' : ''}</a>`).join('');
 }
 const LOGO_BU = '<div class="bu-logo" role="img" aria-label="BookUp Publisher Edition"><img src="assets/bookup-logo.jpg" alt=""><div class="bu-ed" aria-hidden="true"><b>P</b><b>U</b><b>B</b><b>L</b><b>I</b><b>S</b><b>H</b><b>E</b><b>R</b><s></s><i>E</i><i>D</i><i>I</i><i>T</i><i>I</i><i>O</i><i>N</i></div></div>';
@@ -3385,7 +3399,11 @@ async function render(){
   if (id === 'gfk') { STATO.tabSet = 'gfk'; history.replaceState(null, '', '#settori'); }   // GfK ora è una scheda di Settori e sell-out
   const idOk = id === 'gfk' ? 'settori' : id;
   const soloAdmin = (MENU.find(m => m.id === idOk) || {}).admin && !ADMIN();
-  const key = S[idOk] && !soloAdmin ? idOk : 'dashboard';
+  // sezione non spuntata per questo editore: si apre la prima che può vedere
+  const prima = (vociMenu().find(m => !m.g && S[m.id]) || {}).id;
+  const key = S[idOk] && !soloAdmin && puoSez(idOk) ? idOk : prima;
+  if (!key) { disegnaMenu(null); $('#tit').textContent = 'BookUp Publisher Edition'; $('#sub').textContent = '';
+    $('#content').innerHTML = '<div class="card empty">Nessuna sezione è abilitata per il tuo account. Scrivi a PDE per riceverne l\'accesso.</div>'; return; }
   const sez = S[key];
   if (key !== ULTIMA_SEZ){ MISURA = 'valore'; ULTIMA_SEZ = key; }   // ogni sezione si apre sul valore
   const segM = $('#seg-misura'); if (segM){ segM.hidden = !SEZ_MISURA.includes(key); disegnaMisura(); }
@@ -3460,6 +3478,17 @@ async function salvaPassword(ev){
   setTimeout(() => $('#dlg-pwd').close(), 1200);
 }
 async function esci(){ await sb.auth.signOut(); location.hash = ''; location.reload(); }
+// Risposta del kit pde-accesso (categorie e spunte della scheda utente): aspetta al massimo 4 secondi
+function kitAbilitato(){
+  return new Promise(ok => {
+    const t0 = Date.now();
+    (function giro(){
+      const A = window.PDE_ACCESSO;
+      if (!A || A.abilitato !== null && A.abilitato !== undefined || Date.now() - t0 > 4000) return ok(!!(A && A.abilitato));
+      setTimeout(giro, 150);
+    })();
+  });
+}
 async function entra(){
   $('#login').hidden = true; $('#app').hidden = false;
   $('#content').innerHTML = '<div class="card empty">Caricamento dei dati…</div>';
@@ -3470,7 +3499,8 @@ async function entra(){
   $('#utente').textContent = SESS.email || '';
   $('#utente-breve').textContent = nomeBreve(SESS.email);
   $('#dati-al').textContent = 'Dati al ' + fData(PER.ultimo);
-  const ammesso = UTENTI_AMMESSI.includes(String(SESS.email || '').toLowerCase());
+  // ammessi: i tre gestori e chi ha Publisher spuntato nella scheda utente del Hub (il kit decide in pochi istanti)
+  const ammesso = UTENTI_AMMESSI.includes(String(SESS.email || '').toLowerCase()) || await kitAbilitato();
   if (SESS.admin && ammesso){
     const L = SESS.editori || [];
     if (!L.length) return bloccato('Nessun editore attivo nell\'area editori.');
@@ -3567,8 +3597,8 @@ async function avvio(){
     apriEditore();
   });
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-  let simVista = VEDI_EDITORE();   // il kit manda l'evento anche quando rinnova la sessione: si ridisegna solo se cambia la vista
-  document.addEventListener('pde-accesso', () => { if (VEDI_EDITORE() !== simVista) { simVista = VEDI_EDITORE(); if (R) { mostraLogo(); render(); } } });
+  let simVista = VEDI_EDITORE() + '|' + vociMenu().map(m => m.id || m.g).join();   // il kit manda l'evento anche quando rinnova la sessione: si ridisegna solo se cambia la vista o le sezioni ammesse
+  document.addEventListener('pde-accesso', () => { const v = VEDI_EDITORE() + '|' + vociMenu().map(m => m.id || m.g).join(); if (v !== simVista) { simVista = v; if (R) { mostraLogo(); render(); } } });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   const { data: { session } } = await sb.auth.getSession();
   if (session) entra(); else mostraLogin();

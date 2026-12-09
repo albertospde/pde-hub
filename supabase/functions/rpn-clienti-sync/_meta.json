@@ -1,0 +1,7 @@
+{
+  "slug": "rpn-clienti-sync",
+  "name": "rpn-clienti-sync",
+  "version": 1,
+  "verify_jwt": true,
+  "import_map": false
+}

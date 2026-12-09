@@ -1,0 +1,7 @@
+{
+  "slug": "rifornimento-order-id",
+  "name": "rifornimento-order-id",
+  "version": 1,
+  "verify_jwt": true,
+  "import_map": false
+}

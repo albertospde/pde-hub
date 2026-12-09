@@ -1,0 +1,7 @@
+{
+  "slug": "rpn-sync",
+  "name": "rpn-sync",
+  "version": 97,
+  "verify_jwt": true,
+  "import_map": false
+}

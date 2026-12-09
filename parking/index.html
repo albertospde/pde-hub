@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6fe5'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='20' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../assets/pde-app-logo.css">
+<script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>try { if (localStorage.getItem('pde-hub-theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}</script>
 <style>
@@ -308,7 +309,8 @@ $('esci').onclick = async () => {
   caricaCalendario();
   // La scheda Gestione compare solo ad Alberto (la riga di configurazione è leggibile solo da lui).
   const { data } = await sb.from('parking_config').select('id').maybeSingle();
-  if (data) {
+  // Con "Vedi come" (simulazione di un altro gruppo dal Hub) la Gestione resta nascosta.
+  if (data && !(window.PDE_ACCESSO && window.PDE_ACCESSO.simula)) {
     disegna();
     $('tab-gestione').classList.remove('hidden');
   }

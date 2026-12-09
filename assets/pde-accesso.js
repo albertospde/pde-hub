@@ -66,6 +66,88 @@
     return v;
   }
 
+  // ── Permessi per singolo utente (Gestione utenti del Hub, tabella utenti_accessi) ──
+  // Ogni utente ha una o più categorie: danno i permessi di partenza. Con i flag della sua scheda si aggiunge o si
+  // toglie una singola app (voce = href come nelle REGOLE) o una singola sezione (voce = href + '#' + codice).
+  // I gestori vedono sempre tutto e i loro flag non contano.
+  const CATEGORIE = {
+    admin: { nome: 'Admin', gruppo: 'team' },
+    agente: { nome: 'Agente', gruppo: 'agenti' },
+    editore: { nome: 'Editore', gruppo: 'editori' },
+    libraio: { nome: 'Libraio', gruppo: 'librai' },
+  };
+  const GRUPPO_CATEGORIA = { team: 'admin', agenti: 'agente', editori: 'editore', librai: 'libraio' };
+  // Sezioni delle app che leggono i flag. cat = categorie che la vedono di base.
+  // applica: dove il flag ha già effetto ('agenti' = solo per chi è agente; assente = per tutti).
+  const AD = ['admin'], AD_AG = ['admin', 'agente'], ED = ['editore'];
+  const SEZIONI = {
+    [B + 'prenota/']: [
+      { c: 'giri-vendita', n: 'Giri Vendita ed Extra Giri, Materiali PDF', cat: AD_AG },
+      { c: 'raccolta', n: 'Inserisci e verifica novità', cat: AD, applica: 'agenti' },
+      { c: 'trasmissione', n: 'Trasmissione lancio novità', cat: AD, applica: 'agenti' },
+      { c: 'iscrizione-lanci', n: 'Iscrizione titoli a lancio', cat: AD, applica: 'agenti' },
+      { c: 'rifornimento', n: 'Inserisci rifornimenti', cat: AD, applica: 'agenti' },
+      { c: 'ordini', n: 'Consultazione ordini', cat: AD, applica: 'agenti' },
+      { c: 'cancella-prenotazioni', n: 'Cancella prenotazioni', cat: AD, applica: 'agenti' },
+      { c: 'autorizza-rese', n: 'Autorizza rese', cat: AD, applica: 'agenti' },
+      { c: 'inevasi', n: 'Analisi inevasi', cat: AD, applica: 'agenti' },
+      { c: 'consultazione', n: 'Consultazione titoli', cat: AD_AG },
+      { c: 'anagrafiche-titoli', n: 'Anagrafiche titoli', cat: AD, applica: 'agenti' },
+      { c: 'carichi', n: 'Verifica carichi', cat: AD, applica: 'agenti' },
+      { c: 'condizioni', n: 'Condizioni librai', cat: AD_AG },
+      { c: 'ordini-urgenti', n: 'Ordini urgenti e sospesi', cat: AD_AG },
+      { c: 'anagrafiche', n: 'Anagrafiche clienti', cat: AD_AG },
+    ],
+    [B + 'pde-hub/publisher/']: [
+      { c: 'dashboard', n: 'Panoramica', cat: ED },
+      { c: 'analisi', n: 'Analisi dati', cat: ED },
+      { c: 'settori', n: 'Settori e sell-out', cat: ED },
+      { c: 'giri', n: 'Giri vendita', cat: ED },
+      { c: 'finegiri', n: 'Fine giro', cat: ED },
+      { c: 'agenti', n: 'Agenti e zone', cat: ED },
+      { c: 'investimenti', n: 'Investimenti', cat: ED },
+      { c: 'invconf', n: 'Investimenti confermati', cat: ED },
+      { c: 'stock', n: 'Stock MeLi', cat: ED },
+      { c: 'alert', n: 'Alert approvvigionamento', cat: ED },
+      { c: 'eventi', n: 'Eventi', cat: ED },
+      { c: 'materiali', n: 'Materiali giri', cat: ED },
+    ],
+  };
+  // Categorie di partenza di un utente senza scheda (account creati prima di utenti_accessi): dal ruolo
+  function categorieDaRuolo(role) {
+    return role === 'agente' ? ['agente'] : role === 'editore' ? ['editore'] : role === 'libraio' ? ['libraio'] : ['admin'];
+  }
+  // voce → { app, sez }. Alcuni indirizzi hanno già un "#" (RPN: .../#/auth/login): se la voce intera è un'app, non è una sezione
+  function dividiVoce(voce) {
+    if (REGOLE[voce] || !voce.includes('#')) return { app: voce, sez: '' };
+    const i = voce.lastIndexOf('#');
+    return { app: voce.slice(0, i), sez: voce.slice(i + 1) };
+  }
+  // Valore di base di una voce per un insieme di categorie (eccezioni = righe di hub_permessi, la matita per gruppo)
+  function predefinito(voce, categorie, eccezioni) {
+    const { app, sez } = dividiVoce(voce);
+    if (sez) {
+      const d = (SEZIONI[app] || []).find(x => x.c === sez);
+      return !d || (categorie || []).some(c => d.cat.includes(c));
+    }
+    const r = REGOLE[app];
+    if (!r) return true;
+    return (categorie || []).some(c => {
+      const g = CATEGORIE[c] && CATEGORIE[c].gruppo;
+      const e = (eccezioni || []).find(x => x.gruppo === g && (x.voce === undefined || x.voce === app));
+      return e ? e.valore === 'si' : r.gruppi.includes(g);
+    });
+  }
+  // prof = { gestore, email, categorie, permessi, eccezioni }
+  function puoVoce(voce, prof) {
+    if (!prof) return true;
+    const { app, sez } = dividiVoce(voce), r = REGOLE[app];
+    if (prof.gestore) return !(r && r.soloPer && !sez) || r.soloPer.includes(String(prof.email || '').toLowerCase());
+    const p = prof.permessi || {};
+    if (Object.prototype.hasOwnProperty.call(p, voce)) return p[voce] === true;
+    return predefinito(voce, prof.categorie, prof.eccezioni);
+  }
+
   // ── Sessione condivisa col Hub ──
   function leggiSessione() {
     try { return JSON.parse(localStorage.getItem(CHIAVE_SESSIONE) || 'null'); } catch (e) { return null; }
@@ -95,7 +177,10 @@
     return B + parti.slice(0, n).join('/') + '/';
   }
 
-  const api = { REGOLE, predefiniti, gruppoDi, gruppo: null, simula: null, utente: null, abilitato: null, app: null };
+  const api = { REGOLE, predefiniti, gruppoDi, CATEGORIE, GRUPPO_CATEGORIA, SEZIONI, categorieDaRuolo, predefinito, puoVoce,
+    gruppo: null, simula: null, utente: null, abilitato: null, app: null, profilo: null,
+    // l'app chiede se può mostrare una sua sezione: PDE_ACCESSO.puo('codice'). Senza sessione o profilo: sì
+    puo(sez) { return !api.profilo || puoVoce(api.app + '#' + sez, api.profilo); } };
   window.PDE_ACCESSO = api;
   if (soloRegole) return;
 
@@ -153,22 +238,41 @@
     if (token === ultimoToken) return;
     ultimoToken = token;
     document.documentElement.classList.toggle('pde-sessione', !!(sess && sess.user && (sess.refresh_token || (sess.expires_at || 0) * 1000 > Date.now())));
-    if (!sess || !sess.user) { api.utente = api.gruppo = api.simula = null; api.abilitato = null; togliPopup(); return; }
+    if (!sess || !sess.user) { api.utente = api.gruppo = api.simula = api.profilo = null; api.abilitato = null; togliPopup(); return; }
     const vero = gruppoDi(sess.user);
     const simula = simulazioneRichiesta(vero);
     const gruppo = simula || vero;
     api.utente = sess.user; api.gruppo = gruppo; api.simula = simula;
-    if (!regola) { api.abilitato = true; return; }          // app non in elenco: nessun blocco
-    let ok = regola.gruppi.includes(gruppo);
-    if (gruppo === 'gest' && regola.soloPer && !simula) ok = regola.soloPer.includes(String(sess.user.email || '').toLowerCase());
-    if (gruppo !== 'gest') {                                 // eccezioni della matita (i gestori vedono sempre tutto)
-      eccezioni = await caricaEccezioni(token);
-      const e = eccezioni.find(x => x.gruppo === gruppo);
-      if (e) ok = e.valore === 'si';
+    // profilo per i permessi: categorie e flag della scheda utente (in "Vedi come" quelli di base del gruppo simulato)
+    const email = String(sess.user.email || '').toLowerCase();
+    if (gruppo === 'gest') api.profilo = { gestore: true, email };
+    else {
+      if (regola || SEZIONI[app]) eccezioni = await caricaEccezioni(token);
+      const riga = simula ? null : await caricaProfilo(token, sess.user.id);
+      const md = sess.user.app_metadata || {};
+      const categorie = simula ? [GRUPPO_CATEGORIA[simula]]
+        : riga && riga.categorie && riga.categorie.length ? riga.categorie : categorieDaRuolo(md.role || (sess.user.user_metadata || {}).role || '');
+      api.profilo = { gestore: false, email, categorie, permessi: simula ? {} : (riga && riga.permessi) || {},
+        eccezioni: eccezioni || [], codice_agente: riga && riga.codice_agente || null,
+        codici_editore: riga && riga.codici_editore || [], codice_cliente: riga && riga.codice_cliente || null };
     }
+    if (!regola) { api.abilitato = true; avvisa(gruppo, simula, true); return; }   // app non in elenco: nessun blocco
+    const ok = puoVoce(app, api.profilo);
     api.abilitato = ok;
     if (ok) togliPopup(); else popup(regola.nome);
-    try { document.dispatchEvent(new CustomEvent('pde-accesso', { detail: { gruppo, simula, abilitato: ok } })); } catch (e) {}
+    avvisa(gruppo, simula, ok);
+  }
+  function avvisa(gruppo, simula, abilitato) {
+    try { document.dispatchEvent(new CustomEvent('pde-accesso', { detail: { gruppo, simula, abilitato } })); } catch (e) {}
+  }
+  async function caricaProfilo(token, userId) {
+    if (!userId) return null;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/utenti_accessi?select=categorie,permessi,codice_agente,codici_editore,codice_cliente&user_id=eq.${encodeURIComponent(userId)}`,
+        { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token } });
+      const righe = r.ok ? await r.json() : [];
+      return righe[0] || null;
+    } catch (e) { return null; }
   }
 
   // Sessione salvata ma non più valida (utente bloccato o cancellato, rinnovo fallito): il login torna visibile,

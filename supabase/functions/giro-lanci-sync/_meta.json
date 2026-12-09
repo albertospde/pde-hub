@@ -1,0 +1,7 @@
+{
+  "slug": "giro-lanci-sync",
+  "name": "giro-lanci-sync",
+  "version": 7,
+  "verify_jwt": true,
+  "import_map": false
+}
