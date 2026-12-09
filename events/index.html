@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BookUp Events Edition</title>
+<script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js" data-login="#login"></script>
 <link rel="icon" href="assets/bookup-logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -656,18 +657,22 @@ function apriAnagrafica(tipo, id){
 }
 
 /* ---------- accesso ---------- */
-function mostraLogin(msg = ''){ $('#app').hidden = true; $('#login').hidden = false; $('#login-err').textContent = msg; }
+// utente collegato ma non ammesso (o errore): messaggio al posto dell'app, senza la schermata di login
+function negato(msg = ''){
+  $('#login').hidden = true; $('#app').hidden = true;
+  let d = $('#negato');
+  if (!d) { d = document.createElement('div'); d.id = 'negato'; d.className = 'login'; document.body.appendChild(d); }
+  d.innerHTML = `<form><h2>Non sei abilitato ad accedere a questa app</h2><p>${msg ? esc(msg) : 'BookUp Events Edition per ora è riservata ad alcuni utenti PDE.'}</p><a class="btn pri" href="https://albertospde.github.io/pde-hub/">Torna al PDE Hub</a></form>`;
+}
+// se la sessione del Hub non vale più, il kit la nasconderebbe: qui serve davvero la schermata di login
+function mostraLogin(msg = ''){ document.documentElement.classList.remove('pde-sessione'); $('#app').hidden = true; $('#login').hidden = false; $('#login-err').textContent = msg; }
 async function entra(){
   const { data: { user } } = await sb.auth.getUser();
-  if (!user || !UTENTI_AMMESSI.includes(String(user.email || '').toLowerCase())) {
-    await sb.auth.signOut();
-    return mostraLogin('BookUp Events Edition per ora è riservata ad alcuni utenti PDE.');
-  }
+  // niente signOut: la sessione è quella del PDE Hub, uscire qui scollegherebbe anche il Hub
+  if (!user) return mostraLogin();
+  if (!UTENTI_AMMESSI.includes(String(user.email || '').toLowerCase())) return negato();
   try { await carica(); }
-  catch (e) {
-    await sb.auth.signOut();
-    return mostraLogin(/riservato/i.test(e.message) ? 'BookUp Events Edition è riservata agli amministratori PDE.' : 'Errore di caricamento: ' + e.message);
-  }
+  catch (e) { return /riservato/i.test(e.message) ? negato() : negato('Errore di caricamento: ' + e.message); }
   $('#login').hidden = true; $('#app').hidden = false;
   $('#utente').textContent = D.email || '';
   render();
