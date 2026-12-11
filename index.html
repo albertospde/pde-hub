@@ -2198,7 +2198,7 @@ async function doLogout() {
   usersCache = [];
   haAzzera();
   document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione', 'puo-simulare', 'sim-editore');
-  hubSimulazione = null; hubUtenteVero = null;
+  hubSimulazione = null; hubUtenteVero = null; hubUtenteId = null;
   try { sessionStorage.removeItem(TABS_STORAGE_KEY); sessionStorage.removeItem('hub-simula'); } catch (e) {}
   await sb.auth.signOut({ scope: 'local' });
   showScreen('screen-login');
@@ -2936,7 +2936,10 @@ function hubSimulaDaTendina(g){
 function hubSimulaRiprendi(){
   let g = null;
   try { g = sessionStorage.getItem('hub-simula'); } catch (e) {}
-  if (g) hubSimula(g);
+  if (!g) return;
+  // già in simulazione per quel gruppo: si rimette solo la vista, senza ricaricare le app nelle schede
+  if (hubSimulazione === g && HUB_SIM[g]) { hubApplicaVista({ email: '', role: HUB_SIM[g].role, gestore: false }); return; }
+  hubSimula(g);
 }
 
 async function showAppForUser() {
@@ -3647,10 +3650,17 @@ function hcNonMostrarePiu(){
 }
 
 // ── Sessione esistente / reset password via link ──
+// Supabase segnala SIGNED_IN e TOKEN_REFRESHED anche a ogni rinnovo della sessione (ritorno sulla finestra, rinnovo fatto da
+// un'app in una scheda): per lo stesso utente il Hub non si riavvia, altrimenti card e schede lampeggiano e in "Vedi come"
+// le app si ricaricano di continuo. Si riavvia solo al primo accesso, al cambio utente e se cambiano i suoi dati.
+let hubUtenteId = null;
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
     showScreen('screen-changepwd');
   } else if (session) {
+    const id = session.user && session.user.id;
+    if (id && id === hubUtenteId && event !== 'USER_UPDATED') return;
+    hubUtenteId = id || null;
     showAppForUser();
   } else {
     showScreen('screen-login');
