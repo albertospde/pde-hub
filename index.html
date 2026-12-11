@@ -2727,16 +2727,17 @@ async function hubBasiCarica(){
 }
 // La pagina Chi vede cosa (stessa origine, dentro una scheda del Hub) legge e cambia con la matita le basi delle
 // categorie predefinite, solo per le app: gruppo team = Admin, agenti = Agente, editori = Editore, librai = Libraio.
-function hubPermessiLeggi(){
-  return hubBasiCarica().then(() => {
-    const out = [];
-    Object.entries(PDE_ACCESSO.GRUPPO_CATEGORIA).forEach(([gruppo, cat]) => {
-      const c = hubBasi[cat]; if (!c) return;
-      Object.entries(c.base).forEach(([voce, v]) => { if (PDE_ACCESSO.REGOLE[voce]) out.push({ voce, gruppo, valore: v ? 'si' : 'no', aggiornato_da: c.aggiornata_da, aggiornato_il: c.aggiornata_il }); });
-    });
-    return out;
+function hubPermessiDaBasi(){
+  const out = [];
+  Object.entries(PDE_ACCESSO.GRUPPO_CATEGORIA).forEach(([gruppo, cat]) => {
+    const c = hubBasi[cat]; if (!c) return;
+    Object.entries(c.base).forEach(([voce, v]) => { out.push({ voce, gruppo, valore: v ? 'si' : 'no', aggiornato_da: c.aggiornata_da, aggiornato_il: c.aggiornata_il }); });
   });
+  return out;
 }
+function hubPermessiLeggi(){ return hubBasiCarica().then(hubPermessiDaBasi); }
+// basi in memoria (la pagina Chi vede cosa le controlla ogni pochi secondi per ridisegnarsi quando cambiano)
+function hubBasiAttuali(){ return hubBasi; }
 async function hubPermessoSalva(voce, gruppo, valore){
   if (!hubUtenteVero || !HUB_SIM_AMMESSI.includes(hubUtenteVero.email)) throw new Error('Non autorizzato');
   const cat = PDE_ACCESSO.GRUPPO_CATEGORIA[gruppo];

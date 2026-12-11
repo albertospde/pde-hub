@@ -152,7 +152,7 @@ td .nota{display:block;font-size:11.5px;color:var(--fg-3)}
       <button type="button" class="matita" id="btn-modifica" aria-pressed="false">✏️ Modifica permessi</button>
     </div>
   </div>
-  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> per <b>Team PDE</b> e <b>Agenti</b>: il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = base cambiata rispetto all'originale, ↺ per tornare indietro. I gestori vedono sempre tutto. Qui cambi la base della categoria (Team PDE = Admin, Agenti = Agente): è la stessa di Gestione utenti → Categorie e basi, dove trovi anche le sezioni e le categorie nuove. Per una sola persona usa le spunte della sua scheda, che vincono sulla base.</div>
+  <div class="banner-mod" id="banner-mod"><b>Modalità modifica.</b> Clicca ✓ o – sulle card del <b>PDE Hub</b> (per <b>Team PDE</b> e <b>Agenti</b>) e sulle sezioni di <b>BookUp</b> e <b>Publisher</b> (per ogni gruppo): il cambio vale subito, al prossimo accesso o ricarica di chi è in quel gruppo. ● = base cambiata rispetto all'originale, ↺ per tornare indietro. I gestori vedono sempre tutto. Qui cambi la base della categoria (Team PDE = Admin, Agenti = Agente): è la stessa di Gestione utenti → Categorie e basi, dove trovi anche le sezioni e le categorie nuove. Per una sola persona usa le spunte della sua scheda, che vincono sulla base.</div>
   <div class="pills" id="pills"></div>
   <div id="vista"></div>
   <p class="piede">Questa pagina mostra le regole di base per gruppo. Le basi delle categorie (anche quelle nuove, sezione per sezione) si cambiano in Gestione utenti → Categorie e basi; ogni utente può poi avere app e sezioni in più o in meno nella sua scheda. Aggiornata a mano il 9 dicembre 2026, come PDE Life: se cambiano card del Hub, ruoli, utenti riservati o sezioni delle app, va aggiornata anche questa pagina. Riservata ad Alberto, Elisa ed Emidio.</p>
@@ -315,19 +315,28 @@ if (window.PDE_ACCESSO) APPS[0].sez.forEach(s => {
   const v = s.k && window.PDE_ACCESSO.predefiniti(s.k);
   if (v) { delete v.editori; delete v.librai; s.v = v; }
 });
+// Le righe delle app con sezioni nel kit (BookUp, Publisher) prendono il codice della sezione (k = indirizzo#sezione):
+// così mostrano le basi delle categorie e si cambiano con la matita, come le card.
+const APP_SEZ = { bookup: 'https://albertospde.github.io/prenota/', publisher: 'https://albertospde.github.io/pde-hub/publisher/' };
+if (window.PDE_ACCESSO) APPS.forEach(a => {
+  const href = APP_SEZ[a.id], kit = href && window.PDE_ACCESSO.SEZIONI[href];
+  if (kit) a.sez.forEach(s => { const k = s.n && kit.find(x => s.n.startsWith(x.n)); if (k) s.k = href + '#' + k.c; });
+});
 
 const SIMBOLO = { si: '✓', filtro: '◐', opz: '+', no: '–' };
 const DICITURA = { si: 'Vede', filtro: 'Vede in parte', opz: 'Su abilitazione', no: 'Non vede' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ── Permessi modificabili (matita): basi delle categorie predefinite (hub_categorie), lette e scritte tramite il PDE Hub (pagina madre) ──
-// Per ora si modificano le card del PDE Hub per Team PDE e Agenti; i gestori vedono sempre tutto.
-// Le sezioni dentro BookUp, Publisher, Events e Libra restano in sola lettura finché quelle app non leggono la tabella.
+// Si modificano le card del PDE Hub (Team PDE e Agenti) e le sezioni di BookUp e Publisher (ogni gruppo); i gestori vedono sempre tutto.
+// Events e Libra restano in sola lettura finché non hanno sezioni nel kit. La pagina si ridisegna da sola quando le basi cambiano.
 let PERMESSI = [], modifica = false;
-const GRUPPI_MODIFICABILI = ['team', 'agenti'];
+const GRUPPI_MODIFICABILI = ['team', 'agenti'];   // card del Hub
+const eSezione = k => !!k && !!window.PDE_ACCESSO && !window.PDE_ACCESSO.REGOLE[k] && k.includes('#');
 const predefinito = (s, g) => (s.v && s.v[g]) || 'no';
 const override = (s, g) => s.k ? PERMESSI.find(p => p.voce === s.k && p.gruppo === g) : null;
 const valore = (s, g) => { const o = override(s, g); return o ? o.valore : predefinito(s, g); };
-const modificabile = (s, g) => !!s.k && GRUPPI_MODIFICABILI.includes(g);
+// card del Hub: Team PDE e Agenti; sezioni di BookUp e Publisher: ogni gruppo tranne i gestori (vedono sempre tutto)
+const modificabile = (s, g) => !!s.k && (eSezione(s.k) ? g !== 'gest' : GRUPPI_MODIFICABILI.includes(g));
 const dataIt = d => { try { return new Date(d).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 // simbolo della cella; in modifica, sulle voci modificabili, diventa un pulsante (✓ ↔ –) con ↺ per tornare alla regola di base
 function cella(s, g){
@@ -338,9 +347,10 @@ function cella(s, g){
     + (o ? `<button type="button" class="cella-reset" data-k="${esc(s.k)}" data-g="${g}" title="Torna alla regola di base">↺</button>` : '');
 }
 async function salvaPermesso(k, g, reset){
-  const s = APPS[0].sez.find(x => x.k === k), h = hub();
+  const s = APPS.flatMap(a => a.sez).find(x => x.k === k), h = hub();
   if (!s || !h) return;
-  const nuovo = reset ? null : (valore(s, g) === 'no' ? 'si' : 'no');
+  const ora = valore(s, g);   // "su abilitazione" o "non vede" → vede; "vede" o "in parte" → non vede
+  const nuovo = reset ? null : (ora === 'no' || ora === 'opz' ? 'si' : 'no');
   const daSalvare = nuovo === predefinito(s, g) ? null : nuovo;   // uguale alla regola di base = nessuna eccezione
   try { PERMESSI = await h.hubPermessoSalva(k, g, daSalvare); avviso(`${s.n}: ${G[g].nome} ${valore(s, g) === 'no' ? 'non la vede più' : 'ora la vede'}`); }
   catch (e) { avviso('Permesso non salvato: ' + (e.message || e), true); }
@@ -466,6 +476,16 @@ function avvia(){
   disegna();
   const h = hub();
   if (h && typeof h.hubPermessiLeggi === 'function') h.hubPermessiLeggi().then(p => { PERMESSI = p || []; disegna(); }).catch(() => {});
+  // basi cambiate da Gestione utenti → Categorie e basi (o da un'altra scheda): la pagina si ridisegna da sola;
+  // tornando sulla pagina si rileggono anche dal database (modifiche fatte da altri)
+  if (h && typeof h.hubBasiAttuali === 'function') {
+    let ultime = h.hubBasiAttuali();
+    setInterval(() => {
+      const b = h.hubBasiAttuali();
+      if (b !== ultime) { ultime = b; PERMESSI = h.hubPermessiDaBasi(); disegna(); }
+    }, 1500);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') h.hubPermessiLeggi().then(p => { ultime = h.hubBasiAttuali(); PERMESSI = p || []; disegna(); }).catch(() => {}); });
+  }
 }
 
 // Accesso: stessa sessione del PDE Hub (stesso dominio), solo per i tre utenti ammessi
