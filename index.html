@@ -2197,7 +2197,7 @@ async function doLogout() {
   if (openTabs[USERS_TAB_KEY]) closeTab({ stopPropagation(){} }, USERS_TAB_KEY);
   usersCache = [];
   haAzzera();
-  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione', 'puo-simulare');
+  document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione', 'puo-simulare', 'sim-editore');
   hubSimulazione = null; hubUtenteVero = null;
   try { sessionStorage.removeItem(TABS_STORAGE_KEY); sessionStorage.removeItem('hub-simula'); } catch (e) {}
   await sb.auth.signOut({ scope: 'local' });
@@ -2964,12 +2964,14 @@ async function showAppForUser() {
     hubApplicaVista(hubUtenteVero);
     // Calendario PDE: solo admin (in agenti_pde sono gli Amministratori e i Responsabili)
     if (role === 'admin') hcAvvia(email);
-    hubSimulaRiprendi();
   }
   requestAnimationFrame(hubAdattaLoghi);
   if (user) aggAvvia();
   showScreen(null);
   if (user) ripristinaSchede();
+  // la simulazione si riprende dopo aver riaperto le schede: prima le schede si riaprono con la vista vera (sennò
+  // si perdono quelle che il gruppo simulato non vede), poi si ricaricano in simulazione
+  if (user) hubSimulaRiprendi();
 }
 
 // ── Filigrana dello sfondo (utenti interni): il logo PDE Hub ritagliato da --pde-art (x 124, y 254, 1297×584,
