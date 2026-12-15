@@ -28,6 +28,7 @@
 
   // ── Regole di base: chi può usare ogni app / card del Hub (stessa chiave delle card: il loro href) ──
   // gruppi: gest (gestori), team (admin), agenti, editori, librai. soloPer = solo queste email tra i gestori.
+  // anche = singole email ammesse oltre ai gruppi (una spunta tolta nella scheda dell'utente vince comunque).
   const INT = ['gest', 'team'];
   const TUTTI = ['gest', 'team', 'agenti'];
   const REGOLE = {
@@ -38,7 +39,10 @@
     [B + 'pde-condizioni-commerciali/']: { nome: 'Condizioni Commerciali', gruppi: INT },
     [B + 'note-di-credito/']: { nome: 'Note di Credito', gruppi: INT },
     [B + 'converti_upload/']: { nome: 'Converti Upload', gruppi: INT },
-    [B + 'pde-analisi/']: { nome: 'PDE Analisi', gruppi: ['gest'] },
+    [B + 'pde-analisi/']: { nome: 'PDE Analisi', gruppi: ['gest'],
+      // account editori: solo Avanzamento evasioni con i loro editori (UTENTI_ACCOUNT nella pagina)
+      anche: ['claudia.brizzi@pde.it', 'claudia.calavetta@pde.it', 'valeria.pallotta@pde.it', 'roberta.parrella@pde.it',
+        'giulia.passarini@pde.it', 'federica.sala@pde.it', 'amaranta.valzasina@pde.it', 'gabriele.ventura@pde.it'] },
     [B + 'qdm_pde/']: { nome: 'Quote di Mercato', gruppi: INT },
     'https://bi.gfk-e.com/signin/': { nome: 'GfK Book Insights', gruppi: INT, esterno: true },
     [B + 'pde-hub/publisher/']: { nome: 'BookUp Publisher Edition', gruppi: ['gest', 'editori'] },
@@ -152,6 +156,7 @@
     if (prof.gestore) return !(r && r.soloPer && !sez) || r.soloPer.includes(String(prof.email || '').toLowerCase());
     const p = prof.permessi || {};
     if (Object.prototype.hasOwnProperty.call(p, voce)) return p[voce] === true;
+    if (!sez && r && r.anche && r.anche.includes(String(prof.email || '').toLowerCase())) return true;
     return predefinito(voce, prof.categorie, prof.basi);
   }
   // righe di hub_categorie → { id: { nome, parte_da, base, predefinita } }
