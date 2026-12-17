@@ -101,6 +101,10 @@
   .dropdown-item svg{width:15px;height:15px;fill:currentColor;flex:none}
   /* periodo, valore/copie e data dei dati: in cima alla pagina, non nella barra */
   .filtri{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:18px 28px 0;max-width:1480px}
+  .filtri-pde + .filtri{padding-top:10px}
+  .filtri-pde .sel{min-width:0} .filtri-pde select{font-weight:700;color:var(--text);min-width:0;max-width:min(300px,62vw)}
+  .filtri-pde #vista-nota{color:var(--info);font-weight:700}
+  .prep-barra{height:8px;max-width:380px;margin:14px auto 0;border-radius:99px;background:var(--card-2);overflow:hidden} .prep-barra i{display:block;height:100%;background:var(--cyan);transition:width .4s}
   .filtri .periodo-wrap{min-width:0;max-width:100%} .filtri .per-btn{max-width:min(420px,100%)}
   /* benvenuto con il logo in cima alla home */
   .home-welcome{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:380px;margin:0 auto 20px;padding:14px 20px 16px;background:#fff;border:1px solid var(--border);border-radius:16px}
@@ -352,7 +356,7 @@
     .nav a{flex-shrink:0;white-space:nowrap;border:1px solid var(--border)}
     .topbar{padding:0 12px 0 16px;gap:8px}
     .tb-tit .sub{display:none}
-    .filtri{padding:12px 16px 0}
+    .filtri{padding:12px 16px 0} .filtri-pde + .filtri{padding-top:8px}
     .content{padding:16px 16px 40px}
     .ev{grid-template-columns:56px minmax(0,1fr)} .ev > :last-child{grid-column:2}
     .alert-card{grid-template-columns:auto minmax(0,1fr)} .alert-card > .pill{grid-column:2;justify-self:start}
@@ -394,7 +398,6 @@
           </button>
           <div class="dropdown" id="dropdown" hidden>
             <div class="dropdown-email" id="utente"></div>
-            <div class="dd-row dd-col" id="sel-editore" hidden><span class="dd-label">Editore</span><select id="f-editore" aria-label="Editore"></select></div>
             <div class="dd-row"><span class="dd-label">Tema</span><div class="seg" id="seg-tema" role="group" aria-label="Tema"><button type="button" data-t="light">☀ Chiaro</button><button type="button" data-t="dark">☾ Scuro</button></div></div>
             <button class="dropdown-item" type="button" id="b-pwd">
               <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
@@ -408,6 +411,11 @@
         </div>
       </div>
     </header>
+    <div class="filtri filtri-pde" id="filtri-pde" hidden>
+      <label class="sel">Editore <select id="f-editore"></select></label>
+      <label class="sel">Visualizza <select id="f-vista"><option value="pde">come PDE</option><option value="editore">come editore</option></select></label>
+      <span class="small" id="vista-nota" hidden>Vedi il portale come lo vede l'editore.</span>
+    </div>
     <div class="filtri">
       <div class="periodo-wrap"><button class="btn per-btn" type="button" id="b-periodo" title="Cambia il periodo">📅 <span id="per-lab"></span> ▾</button>
         <div class="pan-per card" id="pan-per" hidden></div></div>
@@ -861,7 +869,10 @@ let SESS = null;   // risposta di ed_sessione()
 let ED = null;     // editore scelto { codice_editore, nome }
 let R = null;      // dati reali dell'editore
 let PER = null;    // periodi di confronto
-const VEDI_EDITORE = () => !!(window.PDE_ACCESSO && window.PDE_ACCESSO.simula === 'editori');
+// "Visualizza come editore": dal Hub (Vedi come, ?pde_simula=editori) oppure dalla tendina in cima alla pagina
+const SIMULA_HUB = () => !!(window.PDE_ACCESSO && window.PDE_ACCESSO.simula === 'editori');
+let VISTA = 'pde', BASI_CAT = null;   // BASI_CAT: basi delle categorie del Hub, per sapere quali sezioni ha un editore
+const VEDI_EDITORE = () => SIMULA_HUB() || (VISTA === 'editore' && !!(SESS && SESS.admin));
 const ADMIN = () => !!(SESS && SESS.admin) && !VEDI_EDITORE();
 
 const pd = s => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1); };
@@ -1090,10 +1101,10 @@ function kpiSo(vendCopie){
 }
 // Sell-out di un titolo (copie nel periodo e anno prima), null se non c'è il dato
 const soTit = ean => R.sellout && R.sellout.dati_dal && R.sellout.perEan ? (R.sellout.perEan.get(ean) || { copie: 0, copie1: 0 }) : null;
-async function caricaEditore(codice){
+async function caricaEditore(codice, ancora = () => true){
   const p = { p_editore: codice };
   // il riepilogo vendite dell'editore si aggiorna con gli ultimi giorni importati dal portale (veloce se è già aggiornato)
-  try { await rpc('ed_vendite_aggiorna', p); } catch (e) { console.warn('Riepilogo vendite non aggiornato:', e.message); }
+  if (!ED.consultazione) try { await rpc('ed_vendite_aggiorna', p); } catch (e) { console.warn('Riepilogo vendite non aggiornato:', e.message); }
   const [vendite, titoli, giri, gfk, materiali, mesiCli, meli, inv, fatt, mensili, sellout] = await Promise.all([
     rpc('ed_vendite_periodo', { ...p, p_dal: PER.dal, p_al: PER.al, p_grana: PER.grana }),
     rpc('ed_titoli_periodo', { ...p, p_dal: PER.dal, p_al: PER.al }),
@@ -1101,6 +1112,7 @@ async function caricaEditore(codice){
     rpc('ed_meli_lista', p), rpc('ed_investimenti_lista', p), rpc('ed_fatture_lista', p), rpc('ed_vendite_mese', p),
     selloutPeriodo(p),
   ]);
+  if (!ancora()) return;
   vendite.forEach(v => v.d = pd(v.periodo));
   mensili.forEach(v => v.d = pd(v.mese));
   giri.forEach(g => {
@@ -3375,7 +3387,12 @@ const MENU = [
   { id: 'materiali', l: 'Materiali giri', ic: 'up', a: ['#7c4dbe', '#552f94'] },
 ];
 // Sezioni spuntate nella scheda utente del Hub (kit pde-accesso: PDE_ACCESSO.puo). Il personale PDE le vede tutte.
-const puoSez = id => ADMIN() || !window.PDE_ACCESSO || !window.PDE_ACCESSO.puo || window.PDE_ACCESSO.puo(id);
+function sezEditore(id){
+  const A = window.PDE_ACCESSO;
+  return !A || !A.puoVoce || A.puoVoce('https://albertospde.github.io/pde-hub/publisher/#' + id, { gestore: false, categorie: ['editore'], permessi: {}, basi: BASI_CAT });
+}
+const puoSez = id => ADMIN() || (VEDI_EDITORE() && !SIMULA_HUB() ? sezEditore(id) : puoSezKit(id));
+const puoSezKit = id => !window.PDE_ACCESSO || !window.PDE_ACCESSO.puo || window.PDE_ACCESSO.puo(id);
 // voci del menu visibili: sezioni ammesse, e i titoli di gruppo solo se sotto c'è almeno una voce
 function vociMenu(){
   const ok = MENU.filter(m => m.g || ((!m.admin || ADMIN()) && puoSez(m.id)));
@@ -3502,18 +3519,19 @@ async function entra(){
   // ammessi: i tre gestori e chi ha Publisher spuntato nella scheda utente del Hub (il kit decide in pochi istanti)
   const ammesso = UTENTI_AMMESSI.includes(String(SESS.email || '').toLowerCase()) || await kitAbilitato();
   if (SESS.admin && ammesso){
-    const L = SESS.editori || [];
+    // editori attivi (hanno o avranno l'accesso) e tutti gli altri editori PDE, solo da consultare: se ne apre uno alla volta
+    (SESS.consultabili || []).forEach(e => { e.nome = nomeEd(e); });
+    (SESS.consultabili || []).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+    const L = SESS.tutti = [...(SESS.editori || []), ...(SESS.consultabili || [])];
     if (!L.length) return bloccato('Nessun editore attivo nell\'area editori.');
     let scelto = null; try { scelto = localStorage.getItem('pde-editori-scelto'); } catch {}
     ED = L.find(e => e.codice_editore === scelto) || L[0];
     const s = $('#f-editore');
-    s.innerHTML = L.map(e => `<option value="${esc(e.codice_editore)}">${esc(e.nome)}</option>`).join('');
+    const opt = l => l.map(e => `<option value="${esc(e.codice_editore)}">${esc(e.nome)}</option>`).join('');
+    s.innerHTML = (SESS.consultabili || []).length ? `<optgroup label="Nell'area editori">${opt(SESS.editori || [])}</optgroup><optgroup label="Altri editori, in consultazione">${opt(SESS.consultabili)}</optgroup>` : opt(L);
     s.value = ED.codice_editore;
-    $('#sel-editore').hidden = false;
-    if (VEDI_EDITORE()) {
-      $('#sel-editore .dd-label').textContent = 'Editore da simulare';
-      $('.editore-box .lab').textContent = 'Vedi come editore';
-    }
+    $('#filtri-pde').hidden = false;
+    disegnaVista();
   } else if (SESS.editore && !SESS.admin){
     ED = SESS.editore;
   } else {
@@ -3521,17 +3539,52 @@ async function entra(){
   }
   await apriEditore();
 }
+function disegnaVista(){
+  const v = $('#f-vista'); if (!v) return;
+  v.value = VEDI_EDITORE() ? 'editore' : 'pde';
+  v.disabled = SIMULA_HUB();   // nel "Vedi come" del Hub la vista la decide il Hub
+  $('#vista-nota').hidden = !VEDI_EDITORE();
+}
+async function cambiaVista(v){
+  if (v === 'editore' && !BASI_CAT && window.PDE_ACCESSO?.basiDa) {
+    const { data } = await sb.from('hub_categorie').select('*');
+    BASI_CAT = window.PDE_ACCESSO.basiDa(data || []);
+  }
+  VISTA = v;
+  disegnaVista(); mostraLogo();
+  if (R) render();
+}
+// Editore in consultazione: il riepilogo vendite si calcola la prima volta, a blocchi di pochi secondi (ed_consulta_prepara)
+async function preparaConsulta(codice, ancora){
+  for (let dopo = null; ancora(); ) {
+    const r = await rpc('ed_consulta_prepara', { p_editore: codice, p_dopo: dopo });
+    if (r.fine) return;
+    dopo = r.dopo;
+    if (!ancora()) return;
+    $('#content').innerHTML = `<div class="card empty"><b>Preparo i dati di ${esc(ED.nome)}</b><br>${num(r.fatti)} titoli su ${num(r.totale)}. Serve solo la prima volta che apri un editore: può richiedere qualche minuto.
+      <div class="prep-barra"><i style="width:${Math.round(100 * r.fatti / r.totale)}%"></i></div></div>`;
+  }
+}
+// Loghi presi dai siti degli editori (assets/loghi/<codice>.<est>): valgono finché PDE non ne carica uno dall'app
+const LOGHI = {};
+'112 134 296 437 487 735 739 73 776 821 922 952 A54 A94 A98 D65 D71 320'.split(' ').forEach(c => LOGHI[c] = 'svg');
+'118 138 152 153 22 277 366 386 422 465 522 524 534 568 64 683 698 724 72 751 753 773 780 795 919 935 995 A21 A60 AI3 B44 B59 854 C72 D92 58'.split(' ').forEach(c => LOGHI[c] = 'png');
+'137 455 468'.split(' ').forEach(c => LOGHI[c] = 'jpg');
+const logoDi = e => e && (e.logo || (LOGHI[e.codice_editore] ? `assets/loghi/${e.codice_editore}.${LOGHI[e.codice_editore]}` : null));
+// Nomi da sistemare: nell'elenco PDE sono tutti maiuscoli e diventano "Nn Editore", "La Nave Di Teseo"
+const NOMI_ED = { 922: 'NN Editore', 738: 'BEAT Neri Pozza', 296: 'EUM Edizioni Università di Macerata', 77: 'RTI Reti Televisive Italiane', AL5: 'ON', 308: 'Edizioni Hermes', 683: 'Monte Università Parma', 108: 'Sapienza Università Editrice', 118: 'Futura Editrice', 366: 'Clean Edizioni', 386: 'Avagliano Editore', 854: "Metropoli d'Asia", 299: "Ad est dell'equatore", 103: 'Argo Editrice' };
+const nomeEd = e => e.consultazione ? NOMI_ED[e.codice_editore] || e.nome.replace(/ (Di|Del|Della|E|Dell')(?= |$)/g, x => x.toLowerCase()) : e.nome;
 // Logo dell'editore nel riquadro a sinistra: lo carica PDE (ridotto a 400 px), lo vede anche l'editore
 function mostraLogo(){
-  const L = ED && ED.logo, box = $('#ed-logo');
+  const L = logoDi(ED), box = $('#ed-logo');
   box.hidden = !L; box.innerHTML = L ? `<img src="${L}" alt="Logo ${esc(ED.nome)}">` : '';
   box.closest('.editore-box').classList.toggle('con-logo', !!L);   // con il logo: nome e codice sotto, in piccolo
   const az = $('#ed-logo-az');
-  az.innerHTML = ADMIN() ? `<label class="logo-az">${L ? 'Cambia logo' : '+ Carica il logo dell\'editore'}<input type="file" id="ed-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${L ? ' · <a href="#" class="logo-az" id="ed-logo-togli">togli</a>' : ''}` : '';
+  az.innerHTML = ADMIN() ? `<label class="logo-az">${L ? 'Cambia logo' : '+ Carica il logo dell\'editore'}<input type="file" id="ed-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${ED.logo ? ' · <a href="#" class="logo-az" id="ed-logo-togli">togli</a>' : ''}` : '';
   const salva = async logo => {
     try { await rpc('ed_editore_logo_salva', { p_editore: ED.codice_editore, p_logo: logo }); }
     catch (e) { alert('Logo non salvato: ' + e.message); return; }
-    ED.logo = logo; const x = (SESS.editori || []).find(e => e.codice_editore === ED.codice_editore); if (x) x.logo = logo;
+    ED.logo = logo; const x = (SESS.tutti || []).find(e => e.codice_editore === ED.codice_editore); if (x) x.logo = logo;
     mostraLogo();
   };
   $('#ed-logo-togli')?.addEventListener('click', e => { e.preventDefault(); if (confirm('Togliere il logo dell\'editore?')) salva(null); });
@@ -3553,18 +3606,25 @@ function mostraLogo(){
     r.readAsDataURL(f);
   });
 }
+let APRE = 0;
 async function apriEditore(){
-  R = null;
+  const t = ++APRE, ancora = () => t === APRE, ed = ED;   // se intanto si sceglie un altro editore, questo caricamento si ferma
+  R = null; TOKEN++;
   STATO = { giriSel: [], annoGiri: 'tutti', agente: null };
   $('#ed-nome').textContent = ED.nome;
   mostraLogo();
   $('#ed-marchi').textContent = 'Caricamento…';
   $('#content').innerHTML = '<div class="card empty">Caricamento dei dati…</div>';
-  try { await caricaEditore(ED.codice_editore); }
-  catch (e) { $('#content').innerHTML = `<div class="card empty">Non è stato possibile caricare i dati: ${esc(e.message)}</div>`; return; }
+  if (ed.consultazione && ed.logo === undefined) rpc('ed_editore_logo', { p_editore: ed.codice_editore }).then(l => { ed.logo = l || null; if (ancora()) mostraLogo(); }).catch(() => {});
+  try {
+    if (ed.consultazione) { await preparaConsulta(ed.codice_editore, ancora); if (!ancora()) return; }
+    await caricaEditore(ed.codice_editore, ancora);
+    if (!ancora()) return;
+  }
+  catch (e) { if (!ancora()) return; $('#content').innerHTML = `<div class="card empty">Non è stato possibile caricare i dati: ${esc(e.message)}</div>`; return; }
   $('#ed-marchi').textContent = 'Codice editore ' + ED.codice_editore;
   await nomiCollane().catch(() => {});
-  render();
+  if (ancora()) render();
 }
 async function avvio(){
   $('#f-login').addEventListener('submit', async ev => {
@@ -3591,14 +3651,14 @@ async function avvio(){
   // chiude il pannello solo per un clic davvero fuori: il pannello si ridisegna a ogni scelta, e il pulsante cliccato non è più nella pagina
   document.addEventListener('click', e => { const p = $('#pan-per'); if (p && !p.hidden && e.target.isConnected && !e.target.closest('.periodo-wrap')) p.hidden = true; });
   $('#f-editore').addEventListener('change', e => {
-    ED = (SESS.editori || []).find(x => x.codice_editore === e.target.value);
+    ED = (SESS.tutti || []).find(x => x.codice_editore === e.target.value);
     try { localStorage.setItem('pde-editori-scelto', ED.codice_editore); } catch {}
-    apriMenuUtente(false);
     apriEditore();
   });
+  $('#f-vista').addEventListener('change', e => cambiaVista(e.target.value));
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
   let simVista = VEDI_EDITORE() + '|' + vociMenu().map(m => m.id || m.g).join();   // il kit manda l'evento anche quando rinnova la sessione: si ridisegna solo se cambia la vista o le sezioni ammesse
-  document.addEventListener('pde-accesso', () => { const v = VEDI_EDITORE() + '|' + vociMenu().map(m => m.id || m.g).join(); if (v !== simVista) { simVista = v; if (R) { mostraLogo(); render(); } } });
+  document.addEventListener('pde-accesso', () => { const v = VEDI_EDITORE() + '|' + vociMenu().map(m => m.id || m.g).join(); if (v !== simVista) { simVista = v; disegnaVista(); if (R) { mostraLogo(); render(); } } });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   const { data: { session } } = await sb.auth.getSession();
   if (session) entra(); else mostraLogin();
