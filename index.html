@@ -1575,6 +1575,13 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
           <span class="badge-live">● live</span>
         </div>
       </a>
+      <a class="card-app role-hide-agente" data-solo-per="alberto.simola@pde.it,elisa.ferrario@pde.it,emidio.portelli@pde.it" style="display:none" href="https://albertospde.github.io/pde-hub/utilizzo/" onclick="return openAppTab(event, this)" data-app-title="PDE Counter">
+        <div class="card-app-icon"><div class="pde-logo" role="img" aria-label="PDE Counter"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>COUNTER</span></div><div class="pl-tag"><i class="c0">CONTA.</i><em>I</em><i class="c1">CONFRONTA.</i><em>I</em><i class="c2">MIGLIORA.</i></div></div><div class="pl-wing"></div></div></div>
+        <div class="card-app-footer">
+          <span class="card-app-desc">Utilizzo delle app</span>
+          <span class="badge-live">● admin</span>
+        </div>
+      </a>
     </div>
     </div><!-- /Amministrazione -->
    </div><!-- /home-apps -->
@@ -2490,7 +2497,7 @@ async function riattivaPrimoAccesso(idx) {
 // sc = { u, categorie, permessi, codice_agente, codice_editore, codice_cliente, aperte:Set }
 // Una spunta uguale al default della categoria non si salva: restano solo le eccezioni di quella persona.
 let sc = null;
-const PERM_ESCLUSE = ['https://albertospde.github.io/pde-hub/life/', 'https://albertospde.github.io/pde-hub/visibilita/'];
+const PERM_ESCLUSE = ['https://albertospde.github.io/pde-hub/life/', 'https://albertospde.github.io/pde-hub/visibilita/', 'https://albertospde.github.io/pde-hub/utilizzo/'];
 const scProfilo = () => ({ gestore: false, email: sc.u.email, categorie: sc.categorie, permessi: sc.permessi, basi: hubBasi });
 const scDefault = voce => PDE_ACCESSO.predefinito(voce, sc.categorie, hubBasi);
 const scVale = voce => PDE_ACCESSO.puoVoce(voce, scProfilo());

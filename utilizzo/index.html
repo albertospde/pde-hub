@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDE Counter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/pde-app-logo.css">
+<script src="../assets/pde-accesso.js"></script>
+<script>try{if(localStorage.getItem('pde-hub-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
+<style>
+/* PDE Counter: quante volte si usa ogni app del Hub, per giorno e gruppo, senza nomi (tabella hub_uso_app).
+   Visibile solo a Alberto, Elisa ed Emidio: lo controlla anche il database (hub_uso_leggi). */
+:root{--bg:#0b1220;--card:#121c30;--card-2:#17233b;--line:#22314f;--fg:#e8eef9;--fg-2:#a3b3cc;--fg-3:#8494b0;--barra:#3987e5;--su:#2fd18b;--giu:#f5b942;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f2f5fa;--card:#fff;--card-2:#f4f7fc;--line:#dbe3ef;--fg:#0f1c4d;--fg-2:#45587e;--fg-3:#66758f;--barra:#2a78d6;--su:#0b7a4c;--giu:#8f6000;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Montserrat,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+.logo{display:inline-block;background:#fff;border-radius:12px;padding:10px 16px;margin-bottom:14px}.logo .pde-logo{font-size:20px;vertical-align:top}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 2px}
+.sub{color:var(--fg-2);font-size:13px;margin:2px 0 0}
+.filtri{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 13px Montserrat,sans-serif;border:0;background:var(--card);color:var(--fg-2);padding:9px 13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#1f5fc8;color:#fff}
+button:focus-visible{outline:2px solid var(--barra);outline-offset:-2px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.kpi .card{margin:0}
+.kpi b{display:block;font-size:26px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.kpi span{color:var(--fg-2);font-size:13px}
+.graf{position:relative;margin-top:12px}
+.graf svg{display:block;width:100%;height:190px}
+.graf text{fill:var(--fg-3);font:500 11px Montserrat,sans-serif}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;transform:translateX(-50%)}
+.scorri{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:600;color:var(--fg-2);text-align:right;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:first-child{min-width:150px;font-weight:600}td small{display:block;font-weight:500;color:var(--fg-3)}
+.bar{width:26%;min-width:110px}.bar i{display:block;height:12px;background:var(--barra);border-radius:0 4px 4px 0;min-width:2px}
+.su{color:var(--su)}.giu{color:var(--giu)}.dim{color:var(--fg-3)}
+.vuoto{padding:34px 0;text-align:center;color:var(--fg-2)}
+.mai{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mai span{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;color:var(--fg-2)}
+details{color:var(--fg-2);font-size:13px}summary{cursor:pointer;font-weight:600;color:var(--fg)}details li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo"><div class="pde-logo" role="img" aria-label="PDE Counter"><div class="pl-text"><div class="pl-name"><b>PDE</b><span>COUNTER</span></div><div class="pl-tag"><i class="c0">CONTA.</i><em>I</em><i class="c1">CONFRONTA.</i><em>I</em><i class="c2">MIGLIORA.</i></div></div><div class="pl-wing"></div></div></div>
+  <h1>Utilizzo delle app</h1>
+  <p class="sub" id="sub">Totali per gruppo, senza nomi.</p>
+  <div class="filtri">
+    <div class="seg" id="f-per" role="group" aria-label="Periodo"></div>
+    <div class="seg" id="f-gru" role="group" aria-label="Gruppo"></div>
+  </div>
+  <div id="corpo"><p class="vuoto">Caricamento…</p></div>
+</div>
+<script>
+const URL_SB = 'https://tdflwenlylhctxssatax.supabase.co';
+const KEY_SB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q';
+const AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
+const HUB = 'https://albertospde.github.io/pde-hub/';
+const REGOLE = window.PDE_ACCESSO.REGOLE;
+const FUORI = [HUB + 'visibilita/', HUB + 'utilizzo/'];
+const GRUPPI = [['tutti', 'Tutti'], ['team', 'Team'], ['agenti', 'Agenti'], ['gest', 'Gestori']];
+const PERIODI = [[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni']];
+const st = { per: 30, gru: 'tutti', dati: null, n: 0 };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = n => Number(n).toLocaleString('it-IT', { maximumFractionDigits: 1, useGrouping: 'always' });
+const oggi = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+const piu = (g, n) => { const d = new Date(g + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const data = (g, lunga) => new Date(g + 'T12:00:00Z').toLocaleDateString('it-IT', lunga ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' });
+const somma = (l, k) => l.reduce((t, r) => t + r[k], 0);
+const sessione = () => { try { return JSON.parse(localStorage.getItem('sb-tdflwenlylhctxssatax-auth-token') || 'null'); } catch (e) { return null; } };
+const messaggio = t => { $('corpo').innerHTML = `<div class="card vuoto">${t}</div>`; };
+const nomeApp = a => a === HUB ? 'PDE Hub (home)' : REGOLE[a]?.nome || a.replace('https://albertospde.github.io/', '').replace(/\/$/, '');
+const soloClic = a => REGOLE[a]?.esterno || REGOLE[a]?.senzaKit;
+
+function filtri(){
+  const b = (id, voci, k) => { $(id).innerHTML = voci.map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${st[k] == v}">${n}</button>`).join('');
+    $(id).querySelectorAll('button').forEach(x => x.onclick = () => { st[k] = k === 'per' ? +x.dataset.v : x.dataset.v; filtri(); k === 'per' ? carica() : disegna(); }); };
+  b('f-per', PERIODI, 'per'); b('f-gru', GRUPPI, 'gru');
+}
+async function carica(){
+  const s = sessione(), n = ++st.n;
+  if (!s?.user) return messaggio('Accedi dal PDE Hub per vedere questa pagina.');
+  if (!AMMESSI.includes(String(s.user.email || '').toLowerCase())) return messaggio('Pagina riservata.');
+  const al = oggi(), dal = piu(al, 1 - st.per);
+  try {
+    // anche il periodo precedente, per la variazione
+    const r = await fetch(URL_SB + '/rest/v1/rpc/hub_uso_leggi', { method: 'POST', headers: { apikey: KEY_SB, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dal: piu(dal, -st.per), p_al: al }) });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (n !== st.n) return;
+    st.dati = { ...d, dal, al };
+    disegna();
+  } catch (e) { console.warn(e); if (n === st.n) messaggio('Dati non disponibili. Ricarica la pagina; se continua, riapri il PDE Hub e accedi di nuovo.'); }
+}
+function disegna(){
+  const d = st.dati; if (!d) return;
+  $('sub').textContent = 'Totali per gruppo, senza nomi.' + (d.inizio ? ` Si conta dal ${data(d.inizio)}.` : '');
+  const del = r => st.gru === 'tutti' || r.r === st.gru;
+  const ora = d.righe.filter(r => r.g >= d.dal && del(r)), prima = d.righe.filter(r => r.g < d.dal && del(r));
+  if (!ora.length) return messaggio(d.inizio ? 'Nessun utilizzo nel periodo per questo gruppo.' : 'Il contatore è appena partito: i primi numeri arrivano appena qualcuno usa un\'app.');
+  // confronto solo se il periodo prima è stato contato per intero
+  const conf = d.inizio <= piu(d.dal, -st.per);
+  const app = new Map(), nuova = () => ({ u: 0, p: 0, prima: 0, giorni: new Set(), gr: {} });
+  ora.forEach(r => { const x = app.get(r.a) || nuova(); x.u += r.u; x.p += r.p; x.giorni.add(r.g); x.gr[r.r] = (x.gr[r.r] || 0) + r.u; app.set(r.a, x); });
+  prima.forEach(r => { const x = app.get(r.a); if (x) x.prima += r.u; });
+  // la home del Hub si apre sempre: fuori da totale e classifica, in una riga a parte in fondo
+  const el = [...app].filter(([a]) => a !== HUB).sort((x, y) => y[1].u - x[1].u), max = Math.max(1, ...el.map(([, x]) => x.u));
+  const tot = el.reduce((t, [, x]) => t + x.u, 0), totPrima = somma(prima.filter(r => r.a !== HUB), 'u');
+  const vari = (a, b) => !conf || !b ? '<span class="dim">–</span>' : `<span class="${a >= b ? 'su' : 'giu'}">${a >= b ? '▲ +' : '▼ −'}${num(Math.abs(Math.round((a / b - 1) * 100)))}%</span>`;
+  const giorni = []; for (let g = d.inizio > d.dal ? d.inizio : d.dal; g <= d.al; g = piu(g, 1)) giorni.push(g);
+  const perG = giorni.map(g => ({ g, u: somma(ora.filter(r => r.g === g && r.a !== HUB), 'u') }));
+  const tutti = st.gru === 'tutti';
+  const riga = ([a, x], barra) => `<tr><td>${esc(nomeApp(a))}${soloClic(a) ? '<small>solo clic dal Hub</small>' : ''}</td>
+    <td class="bar">${barra ? `<i style="width:${x.u / max * 100}%"></i>` : ''}</td><td><b>${num(x.u)}</b></td><td>${vari(x.u, x.prima)}</td><td>${num(x.p / x.giorni.size)}</td>
+    ${tutti ? ['team', 'agenti', 'gest'].map(g => `<td>${x.gr[g] ? num(x.gr[g]) : '<span class="dim">0</span>'}</td>`).join('') : ''}</tr>`;
+  const mai = Object.keys(REGOLE).filter(a => !FUORI.includes(a) && !a.includes('/storage/') && !app.has(a)
+    && (tutti || (st.gru === 'gest' ? true : REGOLE[a].gruppi.includes(st.gru))));
+  $('corpo').innerHTML = `
+    <div class="kpi">
+      <div class="card"><span>Utilizzi delle app</span><b>${num(tot)}</b><span>${conf && totPrima ? vari(tot, totPrima) + ` sui ${st.per} giorni prima` : `in ${giorni.length === 1 ? '1 giorno' : giorni.length + ' giorni'}`}</span></div>
+      <div class="card"><span>App più usata</span><b>${el.length ? esc(nomeApp(el[0][0])) : '–'}</b><span>${el.length ? num(el[0][1].u) + ' utilizzi' : ''}</span></div>
+      <div class="card"><span>App usate</span><b>${el.length}</b><span>${mai.length} mai aperte nel periodo</span></div>
+    </div>
+    <div class="card"><h2>Utilizzi al giorno</h2><p class="sub">Tutte le app, senza la home del Hub.</p><div class="graf" id="graf"></div></div>
+    <div class="card"><h2>App per app</h2><p class="sub">Dalla più usata. Le persone al giorno sono una stima, sulla media dei giorni in cui l'app è stata usata.</p>
+      <div class="scorri"><table><thead><tr><th>App</th><th></th><th>Utilizzi</th><th>Variazione</th><th>Persone al giorno</th>${tutti ? '<th>Team</th><th>Agenti</th><th>Gestori</th>' : ''}</tr></thead>
+      <tbody>${el.map(r => riga(r, true)).join('')}${app.has(HUB) ? riga([HUB, app.get(HUB)], false) : ''}</tbody></table></div></div>
+    ${mai.length ? `<div class="card"><h2>Mai aperte nel periodo</h2><div class="mai">${mai.map(a => `<span>${esc(nomeApp(a))}</span>`).join('')}</div></div>` : ''}
+    <details class="card"><summary>Come si conta</summary><ul>
+      <li><b>Utilizzo:</b> il primo clic, tasto o scorrimento in un'app, oppure il primo dopo 30 minuti di pausa. Aprire o ricaricare una scheda senza toccarla non conta.</li>
+      <li><b>Persone al giorno:</b> una stima. Chi usa computer e telefono conta due volte.</li>
+      <li><b>Siti esterni e Ricerca Copertine:</b> si conta il clic dal Hub, non cosa succede dopo. Chi li apre dai preferiti non si vede.</li>
+      <li><b>Gestori:</b> Alberto, Elisa ed Emidio. La simulazione "Vedi come" non conta.</li>
+      <li><b>Nomi:</b> nel contatore non si salvano nomi, email o indirizzi, quindi non si può risalire al singolo utente.</li></ul></details>`;
+  grafico(perG);
+}
+function grafico(p){
+  const box = $('graf'), W = Math.max(280, box.clientWidth), H = 190, sx = 38, giu = 24, su = 10, h = H - giu - su;
+  const m = Math.max(...p.map(x => x.u), 1), base = 10 ** Math.floor(Math.log10(m)), passo = Math.max(1, [.25, .5, 1, 2.5].map(k => k * base).find(k => Number.isInteger(k) && m / k <= 4) || base * 2.5);
+  const top = Math.ceil(m / passo) * passo, slot = (W - sx) / p.length, w = Math.min(24, Math.max(2, slot - 2)), y = v => su + h - v / top * h;
+  let s = '';
+  for (let v = 0; v <= top; v += passo) s += `<line x1="${sx}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${sx - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+  const ogni = Math.max(1, Math.ceil(p.length / Math.max(2, Math.floor((W - sx) / 80))));
+  p.forEach((x, i) => {
+    const cx = sx + slot * (i + .5), a = h * x.u / top, r = Math.min(4, w / 2, a), l = cx - w / 2, b = su + h;
+    if (x.u) s += `<path fill="var(--barra)" d="M${l},${b}V${b - a + r}Q${l},${b - a} ${l + r},${b - a}H${l + w - r}Q${l + w},${b - a} ${l + w},${b - a + r}V${b}Z"/>`;
+    if (i % ogni === 0) s += `<text x="${Math.min(cx, W - 18)}" y="${H - 6}" text-anchor="middle">${data(x.g)}</text>`;
+    s += `<rect data-i="${i}" x="${sx + slot * i}" y="0" width="${slot}" height="${H - giu}" fill="transparent"/>`;
+  });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Utilizzi al giorno, massimo ${m}">${s}</svg><div class="tip" hidden></div>`;
+  const tip = box.querySelector('.tip');
+  box.querySelectorAll('rect').forEach(q => { const f = () => { const x = p[+q.dataset.i]; tip.hidden = false; tip.innerHTML = `<b>${num(x.u)}</b> utilizzi · ${data(x.g, true)}`;
+    const cx = sx + slot * (+q.dataset.i + .5), mz = tip.offsetWidth / 2; tip.style.left = Math.min(W - mz, Math.max(mz, cx)) + 'px'; }; q.onpointerenter = f; q.onclick = f; });
+  box.onpointerleave = () => { tip.hidden = true; };
+}
+let rid; window.addEventListener('resize', () => { clearTimeout(rid); rid = setTimeout(disegna, 150); });
+window.addEventListener('storage', e => { if (e.key === 'pde-hub-theme') document.documentElement.toggleAttribute('data-theme', false), e.newValue === 'light' && document.documentElement.setAttribute('data-theme', 'light'); });
+filtri(); carica();
+</script>
+</body>
+</html>

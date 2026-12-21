@@ -56,10 +56,11 @@
     [B + 'pde-planning/']: { nome: 'PDE Planning', gruppi: INT },
     [B + 'pde-hub/parking/']: { nome: 'PDE Parking', gruppi: INT },
     'https://saas.hrzucchetti.it/hrpfeltrinelli/jsp/login.jsp': { nome: 'Portale Zucchetti', gruppi: INT, esterno: true },
-    [B + 'pde_ricercacopertine/']: { nome: 'Ricerca Copertine', gruppi: INT },
+    [B + 'pde_ricercacopertine/']: { nome: 'Ricerca Copertine', gruppi: INT, senzaKit: true },
     [B + 'snellino/']: { nome: 'Snellino', gruppi: INT },
     [B + 'pde-hub/life/']: { nome: 'PDE Life', gruppi: ['gest'] },
     [B + 'pde-hub/visibilita/']: { nome: 'Chi vede cosa', gruppi: ['gest'] },
+    [B + 'pde-hub/utilizzo/']: { nome: 'PDE Counter', gruppi: ['gest'] },
   };
 
   // valore di base per la pagina Chi vede cosa: { gest: 'si'|'filtro', team: 'si', ... }
@@ -200,6 +201,45 @@
     // l'app chiede se può mostrare una sua sezione: PDE_ACCESSO.puo('codice'). Senza sessione o profilo: sì
     puo(sez) { return !api.profilo || puoVoce(api.app + '#' + sez, api.profilo); } };
   window.PDE_ACCESSO = api;
+
+  // ── PDE Counter: contatore di utilizzo (pagina utilizzo/ del Hub, tabella hub_uso_app) ──
+  // Un utilizzo = primo gesto (clic, tasto, rotella, tocco) nell'app, o dopo 30 minuti senza gesti: le schede che il Hub
+  // riapre da solo e le ricariche non contano. Si manda solo l'indirizzo dell'app: il database somma per giorno e gruppo,
+  // senza nomi. L'ora dell'ultimo gesto resta nel browser. Mai in "Vedi come"; un errore qui non deve mai fermare l'app.
+  (function contatore() {
+    const PAUSA = 30 * 60000, CHIAVE = 'pde-uso:', questa = hrefApp();
+    if (location.hostname !== 'albertospde.github.io') return;
+    if ([B + 'pde-hub/visibilita/', B + 'pde-hub/utilizzo/'].includes(questa)) return;
+    let errori = 0;
+    const inCorso = {};
+    async function conta(href, clic) {
+      try {
+        if (errori > 2 || inCorso[href]) return;
+        if (!clic && (api.abilitato === false || new URLSearchParams(location.search).get('pde_simula'))) return;
+        const sess = leggiSessione(), ora = Date.now();
+        if (!sess || !sess.access_token || (sess.expires_at || 0) * 1000 < ora) return;
+        const giorno = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+        let prima = {};
+        try { prima = JSON.parse(localStorage.getItem(CHIAVE + href) || '{}') || {}; } catch (e) {}
+        const segna = () => localStorage.setItem(CHIAVE + href, JSON.stringify({ t: ora, g: giorno }));
+        if (prima.g === giorno && ora - prima.t < PAUSA) { segna(); return; }
+        inCorso[href] = true;
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hub_uso_conta`, { method: 'POST', keepalive: true,
+          headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_app: href, p_nuovo: prima.g !== giorno }) });
+        if (r.ok) segna(); else errori++;
+      } catch (e) { errori++; }
+      finally { inCorso[href] = false; }
+    }
+    let ultimo = 0;
+    const gesto = () => { const t = Date.now(); if (t - ultimo < 5000) return; ultimo = t; conta(questa); };
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(n => window.addEventListener(n, gesto, { capture: true, passive: true }));
+    // Dal Hub: siti esterni e app senza questo kit si contano dal clic sulla card (cosa succede dopo non si vede)
+    if (questa === HUB) document.addEventListener('click', e => {
+      const a = e.target && e.target.closest && e.target.closest('a[href]'), h = a && a.getAttribute('href'), r = h && REGOLE[h];
+      if (r && (r.senzaKit || (r.esterno && !h.includes('/storage/')))) conta(h, true);
+    }, true);
+  })();
   if (soloRegole) return;
 
   const app = hrefApp();
