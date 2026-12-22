@@ -489,10 +489,12 @@ const N = [
    desc:"Spenti il 03/12/2026 su richiesta di Alberto (prenotazioni future cancellate). Un flusso per persona, lun–ven alle 00:30, prenota il posto a 14 giorni nei giorni scelti e manda la mail con l'esito. Funziona anche a PC spento."},
   {id:"a_parking", col:4, g:"Automazioni", label:"Parking4US sync", sub:"sync_calendario.py", who:[],
    desc:"Dal PC di Alberto copia le prenotazioni dei 4 colleghi nel calendario di PDE Parking (a mano o ogni 15 minuti)."},
-  {id:"a_agent", col:4, g:"Automazioni", label:"Agent AI", sub:"previsioni conto economico", st:"arriva", who:[],
-   desc:"Assistente PDE che legge in sola lettura lanci e fatturati per stimare fatturato lordo, rese, ricavo PDE e utile."},
+  {id:"a_agent", col:4, g:"Automazioni", label:"PDE Agent AI", sub:"agente-ai · assistente del Hub", who:["gest"], fn:["agente-ai"],
+   desc:"Riquadro nella home del Hub, per ora solo per Alberto. L'edge function agente-ai fa rispondere Claude su numeri, lanci, vendite e app PDE: legge il database in sola lettura con la RPC agente_ai_sql (login di chi chiede, tabelle di credenziali bloccate) e questa mappa. Richiede il segreto ANTHROPIC_API_KEY; ogni domanda ha un costo."},
 
   // ---- col 5: esterni
+  {id:"x_claude", col:5, g:"Servizi", label:"Claude (Anthropic)", sub:"api.anthropic.com", ext:true, who:[],
+   desc:"API a consumo usata da PDE Agent AI per capire le domande e scrivere le risposte. Riceve la domanda e i risultati delle query necessarie a rispondere."},
   {id:"x_rpn", col:5, g:"Feltrinelli", label:"RPN", sub:"rpn.feltrinelli.it", ext:true, url:"https://rpn.feltrinelli.it/",
    desc:"Raccolta Prenotazioni Novità: cedole, prenotazioni, terne, clienti, pannello admin Django. Gli agenti ci entrano anche direttamente dal Hub."},
   {id:"x_spark", col:5, g:"Feltrinelli", label:"Parking Reservation", sub:"app + SharePoint", ext:true,
@@ -574,7 +576,9 @@ const E = [
   ["a_gfk","x_gfk","auto","6 report"],["a_gfk","sb_db","auto","tabelle qdm"],
   ["a_storico","sb_db","auto","mensili"],
   ["a_pa","x_spark","auto","prenota a 14 gg"],["a_parking","x_spark","esterno","legge"],["a_parking","sb_db","auto","parking_calendario"],
-  ["a_agent","sb_db","dati","sola lettura",{dashed:true}]
+  ["hub","a_agent","funzione","domande dalla home"],
+  ["a_agent","sb_db","dati","agente_ai_sql (sola lettura)"],
+  ["a_agent","x_claude","esterno","API Claude"]
 ];
 
 /* ============================================================

@@ -31,7 +31,11 @@ begin
   if testo !~* '^(select|with)[[:space:](]' then
     raise exception 'Agent AI: sono ammesse solo SELECT';
   end if;
-  if testo ~* '\m(app_secrets|rpn_credentials|rpn_credentials_parcheggiate|meli_credentials|meli_shared_credentials|parking_chiave|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|lo_import|lo_export|dblink|pg_sleep)\M'
+  -- Blocco per parola, non per elenco di tabelle: vale anche per quelle di credenziali create in futuro.
+  if testo ~* '(credential|secret|passw|_token|rifornimento_accounts|parking_chiave|sftp_config)'
+     or testo ~* '\m(pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|lo_import|lo_export|dblink|pg_sleep|set_config)\M'
+     -- niente SQL dentro stringhe o nomi scritti con codici unicode, che aggirerebbero i blocchi
+     or testo ~* '(_to_xml|u&["''])'
      or testo ~* '\m(auth|storage|vault|net|cron|supabase_functions|extensions|pgsodium)[[:space:]]*\.' then
     raise exception 'Agent AI: tabella o funzione non consentita';
   end if;
