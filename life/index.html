@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PDE Life</title>
+<title>PDE Atlas</title>
 <link rel="icon" type="image/png" href="assets/favicon-64.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -279,9 +279,9 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
   <div class="hint">Trascina per spostarti · rotella per lo zoom · clic su un elemento per i dettagli</div>
 
   <div class="welcome-back" id="welcome" hidden>
-    <div class="home-welcome" role="dialog" aria-label="Benvenuto in PDE Life">
+    <div class="home-welcome" role="dialog" aria-label="Benvenuto in PDE Atlas">
       <span class="hw-txt">Benvenuto in</span>
-      <div class="pde-logo" role="img" aria-label="PDE Life — Chi. Cosa. Con chi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>LIFE</span></div><div class="pl-tag"><i class="c0">CHI.</i><em>I</em><i class="c1">COSA.</i><em>I</em><i class="c2">CON CHI.</i></div></div><div class="pl-wing"></div></div>
+      <div class="pde-logo" role="img" aria-label="PDE Atlas — Chi. Cosa. Con chi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>ATLAS</span></div><div class="pl-tag"><i class="c0">CHI.</i><em>I</em><i class="c1">COSA.</i><em>I</em><i class="c2">CON CHI.</i></div></div><div class="pl-wing"></div></div>
       <p class="hw-sub">La mappa viva di PDE Hub: chi usa ogni app, con cosa parla e dove vanno i dati. Il Hub è il sole, le app e i sistemi gli orbitano attorno. Clicca un pianeta per i dettagli.</p>
       <button class="hw-go" id="hw-go" type="button">Esplora la mappa</button>
     </div>
@@ -405,7 +405,7 @@ const N = [
    extra:"Le spunte le leggono il Hub (card), il kit assets/pde-accesso.js (apertura delle app e PDE_ACCESSO.puo per le sezioni) e Publisher (menu). BookUp per ora riceve le sezioni riservate degli agenti in app_metadata.bookup_sezioni; Events e Libra al prossimo giro.",
    tab:["utenti_accessi","hub_categorie","agenti_pde","ed_accessi","ed_editori","ranking_editori"], fn:["hub-utenti"]},
   {id:"chivede", col:2, g:"Amministrazione", label:"Chi vede cosa", sub:"visibilità per gruppo", who:["gest"], url:"https://albertospde.github.io/pde-hub/visibilita/",
-   desc:"Pulsante in alto nel Hub (solo Alberto, Elisa, Emidio). Tendina \"Visualizza come\": gestori, team, agenti, editori e librai (questi due in grigio, non ancora attivi) e cosa vede ognuno nel Hub, in BookUp, Publisher, Events e Libra; vista \"Confronta tutti\" a tabella. Tendina \"Vedi come\" nella barra del Hub (e pulsante \"Naviga come\" nella pagina) per Team, Agente o Editore: il Hub si mostra come lo vede quel gruppo (le app ricevono ?pde_simula=; con Editore resta solo Publisher, che si apre in vista editore). Le app col kit pde-accesso.js saltano il login con la sessione del Hub e lo rimostrano se la sessione non è più valida. Matita: dashboard dei permessi, le card del Hub per Team e Agenti si accendono/spengono e il Hub lo legge da hub_permessi. Il resto è scritto a mano come PDE Life: va aggiornato quando cambiano card, ruoli o sezioni riservate.", tab:["hub_permessi"]},
+   desc:"Pulsante in alto nel Hub (solo Alberto, Elisa, Emidio). Tendina \"Visualizza come\": gestori, team, agenti, editori e librai (questi due in grigio, non ancora attivi) e cosa vede ognuno nel Hub, in BookUp, Publisher, Events e Libra; vista \"Confronta tutti\" a tabella. Tendina \"Vedi come\" nella barra del Hub (e pulsante \"Naviga come\" nella pagina) per Team, Agente o Editore: il Hub si mostra come lo vede quel gruppo (le app ricevono ?pde_simula=; con Editore resta solo Publisher, che si apre in vista editore). Le app col kit pde-accesso.js saltano il login con la sessione del Hub e lo rimostrano se la sessione non è più valida. Matita: dashboard dei permessi, le card del Hub per Team e Agenti si accendono/spengono e il Hub lo legge da hub_permessi. Il resto è scritto a mano come PDE Atlas: va aggiornato quando cambiano card, ruoli o sezioni riservate.", tab:["hub_permessi"]},
 
   {id:"utilizzo", col:2, g:"Amministrazione", label:"PDE Counter", sub:"contatore per gruppo", who:["gest"], url:"https://albertospde.github.io/pde-hub/utilizzo/",
    desc:"Quante volte si usa ogni app, per giorno e gruppo (gestori, team, agenti), senza nomi. Conta il kit pde-accesso.js; siti esterni e Ricerca Copertine dal clic sulla card del Hub. Visibile solo a Alberto, Elisa ed Emidio.",

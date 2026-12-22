@@ -58,7 +58,7 @@
     'https://saas.hrzucchetti.it/hrpfeltrinelli/jsp/login.jsp': { nome: 'Portale Zucchetti', gruppi: INT, esterno: true },
     [B + 'pde_ricercacopertine/']: { nome: 'Ricerca Copertine', gruppi: INT, senzaKit: true },
     [B + 'snellino/']: { nome: 'Snellino', gruppi: INT },
-    [B + 'pde-hub/life/']: { nome: 'PDE Life', gruppi: ['gest'] },
+    [B + 'pde-hub/life/']: { nome: 'PDE Atlas', gruppi: ['gest'] },
     [B + 'pde-hub/visibilita/']: { nome: 'Chi vede cosa', gruppi: ['gest'] },
     [B + 'pde-hub/utilizzo/']: { nome: 'PDE Counter', gruppi: ['gest'] },
   };
