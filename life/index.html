@@ -12,7 +12,8 @@
 <link rel="stylesheet" href="../assets/pde-app-logo.css">
 <script>try{if(localStorage.getItem('pde-hub-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
 <style>
-/* Layout: mappa a colonne da sinistra a destra (chi usa → ingresso → app → Supabase → motori → mondo esterno),
+/* Due viste sugli stessi dati: ALBERO VIVO (canvas, predefinita) e COLONNE (SVG), si sceglie dal Menu.
+   Colonne: mappa da sinistra a destra (chi usa → ingresso → app → Supabase → motori → mondo esterno),
    tela SVG con pan/zoom, tubi animati per tipo di flusso, pannello dettagli a destra (in basso su telefono). */
 :root{
   --ink:#060a13; --ink-2:#0b1220; --glass:#0f1828; --glass-2:#142035; --line:#1d2b44;
@@ -128,6 +129,9 @@ input.q:focus,.chip:focus-visible,button:focus-visible{outline:2px solid var(--c
     radial-gradient(900px 600px at 80% 70%,rgba(169,139,255,.06),transparent 60%);
 }
 svg#map{width:100%;height:100%;display:block;position:relative}
+canvas#tree{position:absolute;inset:0;width:100%;height:100%;display:block}
+body[data-vista="albero"] .hint{left:16px;top:14px;bottom:auto;max-width:210px;line-height:1.5}
+body[data-vista="albero"] svg#map,body[data-vista="colonne"] canvas#tree{display:none}
 .zoom{position:absolute;left:max(16px,calc(env(safe-area-inset-left,0px) + 12px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:4}
 .zoom button{
   width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);
@@ -235,6 +239,9 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
         <div class="dd-row dd-col dd-search"><span class="dd-label">Cerca</span><input class="q" id="q2" type="search" placeholder="App, funzione, tabella…" aria-label="Cerca nella mappa"></div>
         <div class="dd-row dd-col"><span class="dd-label">La mappa in numeri</span><div class="stats" id="stats"></div></div>
         <div class="dd-row dd-col dd-flussi"><span class="dd-label">Flussi visibili</span><div class="chips" id="legend" role="group" aria-label="Mostra o nascondi tipi di flusso"></div></div>
+        <div class="dd-row"><span class="dd-label">Vista</span><div class="theme-switch" role="group" aria-label="Vista">
+          <button class="theme-opt vista-opt" data-vista="albero" type="button">Albero</button><button class="theme-opt vista-opt" data-vista="colonne" type="button">Colonne</button>
+        </div></div>
         <div class="dd-row"><span class="dd-label">Tema</span><div class="theme-switch" role="group" aria-label="Tema">
           <button class="theme-opt" data-set="light" type="button">Chiaro</button><button class="theme-opt" data-set="dark" type="button">Scuro</button>
         </div></div>
@@ -261,19 +268,20 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
       <g id="nodes"></g>
     </g>
   </svg>
+  <canvas id="tree" role="img" aria-label="Albero interattivo: le app sono le foglie, PDE Hub il tronco, motori e sistemi esterni le radici"></canvas>
   <div class="zoom">
     <button id="zin" aria-label="Ingrandisci">+</button>
     <button id="zout" aria-label="Riduci">−</button>
     <button id="zfit" aria-label="Adatta allo schermo" style="font-size:12px">⤢</button>
   </div>
-  <div class="hint">Trascina per spostarti · rotella per lo zoom · clic su un nodo per i dettagli</div>
+  <div class="hint">Trascina per spostarti · rotella per lo zoom · clic su un elemento per i dettagli</div>
 
   <div class="welcome-back" id="welcome" hidden>
     <div class="home-welcome" role="dialog" aria-label="Benvenuto in PDE Life">
       <span class="hw-txt">Benvenuto in</span>
       <div class="pde-logo" role="img" aria-label="PDE Life — Chi. Cosa. Con chi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>LIFE</span></div><div class="pl-tag"><i class="c0">CHI.</i><em>I</em><i class="c1">COSA.</i><em>I</em><i class="c2">CON CHI.</i></div></div><div class="pl-wing"></div></div>
-      <p class="hw-sub">La mappa viva di PDE Hub: chi usa ogni app, con cosa parla e dove vanno i dati. Clicca un nodo per i dettagli.</p>
-      <button class="hw-go" id="hw-go" type="button">Esplora la mappa</button>
+      <p class="hw-sub">La mappa viva di PDE Hub: chi usa ogni app, con cosa parla e dove vanno i dati. Le app sono le foglie, i sistemi che le nutrono le radici. Clicca un elemento per i dettagli.</p>
+      <button class="hw-go" id="hw-go" type="button">Esplora l'albero</button>
     </div>
   </div>
 
@@ -810,12 +818,144 @@ document.querySelectorAll("input.q").forEach(inp=>inp.addEventListener("input",e
 document.querySelectorAll("input.q").forEach(inp=>inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ const h=N.find(n=>n.g.classList.contains("hit")); if(h){ select(h.id); focusNode(h); closeMenu(); } }}));
 
 /* ============================================================
+   VISTA ALBERO VIVO — si dispone da sola a partire da N ed E:
+   foglie = app, bivio = Hub, colletto = Supabase, radici = motori, punte = sistemi esterni.
+   Legge selezione, filtri e ricerca dalle stesse classi usate dalla vista a colonne.
+   ============================================================ */
+let vista="albero"; try{ if(localStorage.getItem("pde-life-vista")==="colonne") vista="colonne"; }catch(e){}
+const TREE=(()=>{
+  const cv=$("#tree"), g0=cv.getContext("2d"), TAU=Math.PI*2;
+  let g=g0; // contesto su cui si sta disegnando: schermo o uno dei due strati fissi
+  const strato=()=>document.createElement("canvas").getContext("2d"), sotto=strato(), sopra=strato();
+  const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const A=N.filter(n=>n.col===2),P=N.filter(n=>n.col===0),S=N.filter(n=>n.col===3),F=N.filter(n=>n.col===4),X=N.filter(n=>n.col===5),HUB=byId.hub;
+  const vicini=n=>edges.filter(e=>e.t!=="link"&&(e.a===n.id||e.b===n.id)).map(e=>byId[e.a===n.id?e.b:e.a]);
+  const media=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  /* posizioni */
+  HUB.p=[0,0];
+  const fam=new Map(); A.forEach(a=>{ if(!fam.has(a.gruppo)) fam.set(a.gruppo,[]); fam.get(a.gruppo).push(a); });
+  let k=0; fam.forEach(ns=>{
+    ns.forEach(a=>{ const t=(-176+172*k/Math.max(1,A.length-1))*Math.PI/180, r=[345,425,505][k%3]; a.an=t; a.p=[Math.cos(t)*r*1.42,Math.sin(t)*r-30]; k++; });
+    const m=media(ns.map(a=>a.an)), J=[Math.cos(m)*215,Math.sin(m)*175-20]; ns.forEach(a=>a.j=J);
+  });
+  P.forEach((p,i)=>{ const d=i-(P.length-1)/2; p.p=[d*330,-625+Math.abs(d)*22]; });
+  S.forEach((s,i)=>s.p=[(i-(S.length-1)/2)*165,225]);
+  const ordina=(ns,ok)=>ns.map(n=>{ const l=vicini(n).filter(ok); return [n,l.length?media(l.map(m=>m.p[0])):0]; }).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+  ordina(F,m=>m.p&&m.col<4).forEach((f,i)=>f.p=[-900+1800*i/Math.max(1,F.length-1),345+62*(i%4)]);
+  ordina(X,m=>m.p&&m.col===4).forEach((x,i)=>x.p=[-830+1660*i/Math.max(1,X.length-1),665+(i%2)*32]);
+  /* tubi: i punti intermedi li raccolgono dentro rami e tronco */
+  const curva=p=>{ const q=new Path2D(); q.moveTo(...p[0]); if(p.length===2) q.lineTo(...p[1]);
+    else for(let i=1;i<p.length-1;i++){ const c=p[i],n=p[i+1],u=i===p.length-2; q.quadraticCurveTo(c[0],c[1],u?n[0]:(c[0]+n[0])/2,u?n[1]:(c[1]+n[1])/2); } return q; };
+  const PASSO=9, campiona=p=>{ const f=[p[0]]; let o=p[0];
+    if(p.length===2) f.push(p[1]); else for(let i=1;i<p.length-1;i++){ const c=p[i],n=p[i+1],u=i===p.length-2,z=u?n:[(c[0]+n[0])/2,(c[1]+n[1])/2];
+      for(let k=1;k<=24;k++){ const t=k/24,v=1-t; f.push([v*v*o[0]+2*v*t*c[0]+t*t*z[0],v*v*o[1]+2*v*t*c[1]+t*t*z[1]]); } o=z; }
+    const q=[f[0]]; let resto=PASSO; for(let i=1;i<f.length;i++){ let [x,y]=f[i-1]; const [X,Y]=f[i]; let d=Math.hypot(X-x,Y-y);
+      while(d>=resto){ const t=resto/d; x+=(X-x)*t; y+=(Y-y)*t; q.push([x,y]); d-=resto; resto=PASSO; } resto-=d; } return q; };
+  edges.forEach(e=>{ const a=e.L,b=e.R,p=[a.p];
+    if(a.col===0) p.push(b===HUB?[a.p[0]*.45,-430]:[(a.p[0]+b.p[0])/2,-600]);
+    if(a.col===2) p.push(a.j);
+    if(a===HUB&&b.col===2) p.push(b.j);
+    if(a.col<=2&&b.col>=3){ if(a!==HUB) p.push(HUB.p); p.push([0,90],[0,170]); if(b.col>3) p.push([b.p[0]*.45,285]); }
+    if(a.col===3&&b.col===4) p.push([b.p[0]*.6+a.p[0]*.3,290]);
+    if(a.col>=3&&a.col<5&&b.col===5) p.push([(a.p[0]+b.p[0])/2,600]);
+    p.push(b.p); if(e.rev) p.reverse(); e.tp=curva(p); e.pt=campiona(p); });
+  const legno=d=>{ const q=new Path2D(); q.moveTo(-30+d,-10); q.bezierCurveTo(-26+d,80,-44+d,140,-150+d*3,205); q.lineTo(150-d*3,205); q.bezierCurveTo(44-d,140,26-d,80,30-d,-10); q.closePath();
+    A.forEach(a=>{ const L=[],R=[]; for(let i=0;i<=16;i++){ const t=i/16,u=1-t,x=2*u*t*a.j[0]+t*t*a.p[0],y=2*u*t*a.j[1]+t*t*a.p[1],
+      dx=2*u*a.j[0]+2*t*(a.p[0]-a.j[0]),dy=2*u*a.j[1]+2*t*(a.p[1]-a.j[1]),l=Math.hypot(dx,dy)||1,w=Math.max(1,17*Math.pow(u,1.3)+3.5-d); L.push([x-dy/l*w,y+dx/l*w]); R.unshift([x+dy/l*w,y-dx/l*w]); }
+      const r=new Path2D(); L.concat(R).forEach((c,i)=>i?r.lineTo(...c):r.moveTo(...c)); r.closePath(); (q.rami=q.rami||[]).push(r); }); return q; };
+  const W0=legno(0), W1=legno(3);
+  const lucciole=[...Array(46)].map(()=>[Math.random()*1900-950,Math.random()*780-660,Math.random()*9]);
+  /* colori */
+  let C={};
+  function colori(){
+    const cs=getComputedStyle(document.documentElement), v=x=>cs.getPropertyValue(x).trim(), l=document.documentElement.dataset.theme==="light";
+    C={t:{},fg:v("--fg"),acc:v("--c-accesso"),dati:v("--c-dati"),fun:v("--c-funzione"),est:v("--c-esterno"),aut:v("--c-auto"),leg:v("--legacy"),l,
+      ...(l?{cielo:"#c4e4fb",terra:["#e9e0d3","#e2d7c7","#d9ccb9"],erba:"#5fae7e",w0:"#8d7461",w1:"#b39a86",tubo:"#ffffff",ombra:"#f3f6fb",ombraT:"#ebe3d7",foglia:"#22b573",foglia2:"#12905a",fogl:"#4fbd8a",arr:"#e39a1c",arr2:"#e6b55e",sole:"#eba512",luc:"#7fd6a8",hub:"#ffffff"}
+        :{cielo:"#0f4d63",terra:["#1b1a24","#110f19","#07070e"],erba:"#2f6b5a",w0:"#3a617f",w1:"#1d3950",tubo:"#0d1c2e",ombra:"#06101c",ombraT:"#110f19",foglia:"#45f0a6",foglia2:"#1fb57d",fogl:"#1a8f66",arr:"#ffb547",arr2:"#b57a22",sole:"#ffe9a8",luc:"#9dffd0",hub:"#0b2136"})};
+    Object.entries(TYPES).forEach(([k,t])=>C.t[k]=v(t.c.slice(4,-1))); versione++;
+  }
+  /* disegno */
+  const macchie={};
+  const macchia=c=>{ if(!macchie[c]){ const m=document.createElement("canvas"); m.width=m.height=128; const k=m.getContext("2d"),q=k.createRadialGradient(64,64,0,64,64,64); q.addColorStop(0,c); q.addColorStop(1,c+"00"); k.fillStyle=q; k.fillRect(0,0,128,128); macchie[c]=m; } return macchie[c]; };
+  const alone=(x,y,r,c,a)=>{ const o=g.globalAlpha; g.globalAlpha=o*a*(C.l?.75:1); g.drawImage(macchia(c),x-r,y-r,r*2,r*2); g.globalAlpha=o; };
+  const punto=(x,y,r,c)=>{ g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); };
+  const scritta=(t,x,y,z,b,ombra)=>{ g.font=`${b} ${z}px Montserrat,"Segoe UI",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; if(ombra){ g.lineJoin="round"; g.lineWidth=4; g.strokeStyle=ombra; g.strokeText(t,x,y); } g.fillStyle=C.fg; g.fillText(t,x,y); };
+  const corto=(t,m)=>t.length>m?t.slice(0,m-1)+"…":t;
+  let T=0,last=0,cw=0,ch=0,dpr=1;
+  function misura(){ dpr=Math.min(cv.clientWidth>1100?1.5:2,devicePixelRatio||1); const w=cv.clientWidth,h=cv.clientHeight; if(w!==cw||h!==ch||cv.width!==Math.round(w*dpr)){ cw=w; ch=h; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); } }
+  let chiave="", versione=0, acceso=()=>true, spento=.14, dim=false;
+  const al=n=>g.globalAlpha=acceso(n)?1:spento;
+  function prepara(k,s){ g=k; if(k!==g0){ k.canvas.width=cv.width; k.canvas.height=cv.height; } k.setTransform(1,0,0,1,0,0); k.globalAlpha=1; k.clearRect(0,0,cv.width,cv.height); k.setTransform(s,0,0,s,-vb.x*s,-vb.y*s); }
+  /* strato sotto: cielo, terra, legno, tubi fermi */
+  function disegnaSotto(s){
+    prepara(sotto,s); alone(0,-250,760,C.cielo,.55);
+    const x0=Math.min(vb.x,-3000),x1=Math.max(vb.x+vb.w,3000),y1=Math.max(2500,vb.y+vb.h),gr=g.createLinearGradient(0,150,0,760); gr.addColorStop(0,C.terra[0]); gr.addColorStop(.25,C.terra[1]); gr.addColorStop(1,C.terra[2]);
+    g.beginPath(); g.moveTo(x0,160); g.quadraticCurveTo(0,120,x1,160); g.strokeStyle=C.erba; g.lineWidth=5; g.stroke(); g.lineTo(x1,y1); g.lineTo(x0,y1); g.fillStyle=gr; g.fill();
+    for(const [q,c] of [[W0,C.w0],[W1,C.w1]]){ g.fillStyle=c; g.fill(q); q.rami.forEach(r=>g.fill(r)); }
+    g.lineCap="round";
+    edges.forEach(e=>{ if(!TYPES[e.t].on) return; const on=dim&&e.g.classList.contains("on"), k=dim?(on?1:.05):(e.o.dashed?.6:.85);
+      g.setLineDash([]); g.globalAlpha=.5*k; g.strokeStyle=C.tubo; g.lineWidth=5; g.stroke(e.tp);
+      g.globalAlpha=(on?.8:C.l?.4:.28)*k; g.strokeStyle=C.t[e.t]; g.lineWidth=1.3; if(e.o.dashed) g.setLineDash([4,6]); g.stroke(e.tp); });
+    g.setLineDash([]);
+  }
+  /* strato sopra: nodi fermi e nomi */
+  function disegnaSopra(s){
+    prepara(sopra,s);
+    A.forEach(a=>{ al(a); scritta(corto(a.label,26),a.p[0],a.p[1]+(Math.sin(a.an)<-.55?-38:31),14.5,700,C.ombra); });
+    al(HUB); alone(0,0,120,C.acc,.6); punto(0,0,42,C.hub); g.strokeStyle=C.acc; g.lineWidth=3; g.beginPath(); g.arc(0,0,42,0,TAU); g.stroke(); scritta("PDE",0,-8,18,700); scritta("Hub",0,12,16,500);
+    P.forEach(p=>{ al(p); const [x,y]=p.p; alone(x,y,44,C.sole,.6); punto(x,y,10,C.sole); scritta(p.label,x,y-24,15.5,700,C.ombra); });
+    S.forEach(n=>{ al(n); const [x,y]=n.p,r=n.id==="sb_db"?16:9,c=n.st==="legacy"?C.leg:C.dati; alone(x,y,50,c,.5); punto(x,y,r,c); scritta(corto(n.label,24),x,y+28,13.5,700,C.ombraT); });
+    F.concat(X).forEach(n=>{ al(n); const [x,y]=n.p,e=n.col===5,r=e?11:6.5,c=e?C.est:n.st?C.leg:n.id.startsWith("a_")?C.aut:C.fun; alone(x,y,r*3.4,c,.5); punto(x,y,r,c); scritta(corto(n.label,24),x,y+r+12,e?14.5:12.5,e?700:500,C.ombraT); });
+  }
+  function impulsi(){ // un solo tratto per colore
+    g.lineCap="round"; g.setLineDash([]);
+    for(const t in TYPES){ if(!TYPES[t].on) continue; const q=new Path2D(); let c=0;
+      edges.forEach(e=>{ if(e.t!==t||(dim&&!e.g.classList.contains("on"))) return; c++; const P=e.pt, giro=dim?55:101, v=dim?70:38, m=P.length-1;
+        for(let d=(T*v+e.i*37)%giro;d<m*PASSO;d+=giro){ const i=Math.floor(d/PASSO),f=d/PASSO-i,A=P[i],B=P[i+1],D=P[Math.min(m,i+2)]; q.moveTo(A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f); q.lineTo(B[0],B[1]); q.lineTo(B[0]+(D[0]-B[0])*f,B[1]+(D[1]-B[1])*f); } });
+      if(!c) continue; g.strokeStyle=C.t[t]; if(dim){ g.globalAlpha=.25; g.lineWidth=7; g.stroke(q); } g.globalAlpha=.85; g.lineWidth=2.4; g.stroke(q); }
+  }
+  function disegna(){
+    misura(); if(!cw) return;
+    const s=cw/vb.w*dpr; dim=world.classList.contains("dim"); spento=C.l?.2:.14; acceso=n=>!dim||n.g.classList.contains("on");
+    let k=[vb.x,vb.y,vb.w,cv.width,cv.height,versione,dim].join(); for(const t in TYPES) k+=TYPES[t].on?1:0; if(dim){ N.forEach(n=>k+=acceso(n)?1:0); edges.forEach(e=>k+=e.g.classList.contains("on")?1:0); }
+    if(k!==chiave){ chiave=k; disegnaSotto(s); disegnaSopra(s); }
+    prepara(g0,s); const incolla=q=>{ g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.drawImage(q.canvas,0,0); g.setTransform(s,0,0,s,-vb.x*s,-vb.y*s); };
+    incolla(sotto); impulsi();
+    A.forEach(a=>{ al(a); g.globalAlpha*=.8; g.fillStyle=a.st==="arriva"?C.arr2:C.fogl; for(let i=0;i<7;i++){ const t=.5+i*.065,u=1-t,d=i%2?1:-1; g.save(); g.translate(2*u*t*a.j[0]+t*t*a.p[0],2*u*t*a.j[1]+t*t*a.p[1]); g.rotate(a.an+d*.95+Math.sin(T+i+a.an*3)*.1); g.beginPath(); g.moveTo(3,0); g.quadraticCurveTo(12,-8,23,0); g.quadraticCurveTo(12,8,3,0); g.fill(); g.restore(); } });
+    lucciole.forEach(f=>{ g.globalAlpha=.25+.25*Math.sin(T*1.4+f[2]*5); alone(f[0]+Math.sin(T*.3+f[2])*30,f[1]+Math.cos(T*.4+f[2]*2)*22,9,C.luc,.9); });
+    A.forEach(a=>{ al(a); const [x,y]=a.p, ar=a.st==="arriva", c=ar?C.arr:C.foglia; alone(x,y,46,c,.35); g.save(); g.translate(x,y); g.rotate(a.an+Math.sin(T*.9+a.an*4)*.08);
+      for(const [r,l,q] of [[0,36,c],[-.75,25,ar?c:C.foglia2],[.75,25,ar?c:C.foglia2]]){ g.save(); g.rotate(r); g.fillStyle=q; g.beginPath(); g.moveTo(-4,0); g.quadraticCurveTo(l*.4,-l*.42,l,0); g.quadraticCurveTo(l*.4,l*.42,-4,0); g.fill(); g.restore(); } g.restore(); });
+    incolla(sopra);
+    N.forEach(n=>{ const q=n.g.classList; if(!q.contains("sel")&&!q.contains("hit")) return; const r=n===HUB?52:n.col===2?34:n.id==="sb_db"?24:18; g.strokeStyle=C.acc; g.lineWidth=2.5; g.beginPath(); g.arc(n.p[0],n.p[1],r+3*Math.sin(T*3),0,TAU); g.stroke(); });
+    g.globalAlpha=1;
+  }
+  function giro(t){ if(vista==="albero"){ if(!still) T+=Math.min(.05,(t-last)/1000); disegna(); } last=t; requestAnimationFrame(giro); }
+  /* clic e puntatore */
+  const trova=ev=>{ const r=cv.getBoundingClientRect(),q=vb.w/r.width,x=vb.x+(ev.clientX-r.left)*q,y=vb.y+(ev.clientY-r.top)*q; let b=null,d=Math.max(32,16*q); N.forEach(n=>{ const k=Math.hypot(n.p[0]-x,n.p[1]-y)-(n===HUB?22:0); if(k<d){ d=k; b=n; } }); return b; };
+  cv.addEventListener("click",ev=>{ if(moved){ moved=false; return; } const n=trova(ev); n?select(n.id):azzera(); });
+  cv.addEventListener("pointermove",ev=>{ if(!pts.size) cv.style.cursor=trova(ev)?"pointer":""; });
+  if(document.fonts) document.fonts.load('700 14px Montserrat').then(()=>versione++,()=>{}); // i nomi si ridisegnano quando arriva il carattere
+  return {avvia(){ colori(); requestAnimationFrame(giro); },colori};
+})();
+function fitAlbero(){
+  const r=stage.getBoundingClientRect(), W=1960,H=1440; if(!r.width||!r.height) return;
+  const s=Math.max(Math.min(r.width/W,r.height/H),r.width<760?.42:0); // su telefono parte leggibile, centrato sul Hub
+  vb.w=r.width/s; vb.h=r.height/s; vb.x=-vb.w/2; vb.y=20-vb.h/2; setVB();
+}
+function mostraVista(v){
+  vista=v; document.body.dataset.vista=v; try{ localStorage.setItem("pde-life-vista",v); }catch(e){}
+  document.querySelectorAll(".vista-opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.vista===v?"true":"false")); fit();
+}
+function azzera(){ clearSel(); audSel=null; Object.entries(audChips).forEach(([k,b])=>b.setAttribute("aria-pressed",k==="all"?"true":"false")); }
+
+/* ============================================================
    PAN / ZOOM
    ============================================================ */
 const svg=$("#map"), stage=$("#stage");
 let vb={x:0,y:0,w:SIZE.W,h:SIZE.H};
 function setVB(){ svg.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
 function fit(){
+  if(vista==="albero"){ fitAlbero(); return; }
   const r=stage.getBoundingClientRect(), pad=40;
   const W=SIZE.W+pad*2, H=SIZE.H+pad;
   const ar=r.width/r.height;
@@ -833,6 +973,7 @@ function zoomAt(f,cx,cy){
 }
 function focusNode(n){
   const r=stage.getBoundingClientRect();
+  if(vista==="albero") n={x:n.p[0],y:n.p[1],w:0,h:0};
   const s=r.width/vb.w;
   vb.x=n.x+n.w/2-(r.width<760?r.width/2:(r.width-400)/2)/s; vb.y=n.y+n.h/2-(r.width<760?r.height*0.22:r.height/2)/s; setVB();
 }
@@ -878,11 +1019,12 @@ document.addEventListener("click",closeMenu);
 /* ── tema: stessa chiave del PDE Hub ── */
 function applyTheme(t){
   if(t==="light") document.documentElement.setAttribute("data-theme","light"); else document.documentElement.removeAttribute("data-theme");
-  document.querySelectorAll(".theme-opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.set===(t==="light"?"light":"dark")?"true":"false"));
+  TREE.colori();
+  document.querySelectorAll(".theme-opt[data-set]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.set===(t==="light"?"light":"dark")?"true":"false"));
 }
 let tema="dark"; try{ tema=localStorage.getItem("pde-hub-theme")==="light"?"light":"dark"; }catch(e){}
 applyTheme(tema);
-document.querySelectorAll(".theme-opt").forEach(b=>b.addEventListener("click",()=>{ applyTheme(b.dataset.set); try{ localStorage.setItem("pde-hub-theme",b.dataset.set); }catch(e){} }));
+document.querySelectorAll(".theme-opt[data-set]").forEach(b=>b.addEventListener("click",()=>{ applyTheme(b.dataset.set); try{ localStorage.setItem("pde-hub-theme",b.dataset.set); }catch(e){} }));
 window.addEventListener("storage",ev=>{ if(ev.key==="pde-hub-theme") applyTheme(ev.newValue); });
 
 /* ── benvenuto: una volta per sessione, si riapre dal menu ── */
@@ -893,7 +1035,9 @@ $("#welcome").addEventListener("pointerdown",ev=>{ ev.stopPropagation(); if(ev.t
 $("#dd-welcome").addEventListener("click",()=>{ closeMenu(); openWelcome(); });
 let visto=false; try{ visto=sessionStorage.getItem("pde-life-benvenuto")==="1"; }catch(e){}
 if(!visto) openWelcome();
-fit();
+document.querySelectorAll(".vista-opt").forEach(b=>b.addEventListener("click",()=>mostraVista(b.dataset.vista)));
+mostraVista(vista);
+TREE.avvia();
 </script>
 </body>
 </html>
