@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../assets/pde-app-logo.css">
 <script>try{if(localStorage.getItem('pde-hub-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script>
 <style>
-/* Due viste sugli stessi dati: ALBERO VIVO (canvas, predefinita) e COLONNE (SVG), si sceglie dal Menu.
+/* Tre viste sugli stessi dati: SISTEMA SOLARE (canvas, predefinita), ALBERO (canvas) e COLONNE (SVG), si sceglie dal Menu.
    Colonne: mappa da sinistra a destra (chi usa → ingresso → app → Supabase → motori → mondo esterno),
    tela SVG con pan/zoom, tubi animati per tipo di flusso, pannello dettagli a destra (in basso su telefono). */
 :root{
@@ -130,8 +130,10 @@ input.q:focus,.chip:focus-visible,button:focus-visible{outline:2px solid var(--c
 }
 svg#map{width:100%;height:100%;display:block;position:relative}
 canvas#tree{position:absolute;inset:0;width:100%;height:100%;display:block}
-body[data-vista="albero"] .hint{left:16px;top:14px;bottom:auto;max-width:210px;line-height:1.5}
-body[data-vista="albero"] svg#map,body[data-vista="colonne"] canvas#tree{display:none}
+body:not([data-vista="colonne"]) .hint{color:#8195b5;left:16px;top:14px;bottom:auto;max-width:210px;line-height:1.5}
+body:not([data-vista="colonne"]) svg#map,body[data-vista="colonne"] canvas#tree{display:none}
+body:not([data-vista="colonne"]) .stage{background:#050b16} /* sempre notte, anche col tema chiaro */
+body:not([data-vista="colonne"]) .zoom button{background:rgba(10,17,30,.9);color:#e6edf8;border-color:#22324f}
 .zoom{position:absolute;left:max(16px,calc(env(safe-area-inset-left,0px) + 12px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:4}
 .zoom button{
   width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);
@@ -240,7 +242,7 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
         <div class="dd-row dd-col"><span class="dd-label">La mappa in numeri</span><div class="stats" id="stats"></div></div>
         <div class="dd-row dd-col dd-flussi"><span class="dd-label">Flussi visibili</span><div class="chips" id="legend" role="group" aria-label="Mostra o nascondi tipi di flusso"></div></div>
         <div class="dd-row"><span class="dd-label">Vista</span><div class="theme-switch" role="group" aria-label="Vista">
-          <button class="theme-opt vista-opt" data-vista="albero" type="button">Albero</button><button class="theme-opt vista-opt" data-vista="colonne" type="button">Colonne</button>
+          <button class="theme-opt vista-opt" data-vista="solare" type="button">Solare</button><button class="theme-opt vista-opt" data-vista="albero" type="button">Albero</button><button class="theme-opt vista-opt" data-vista="colonne" type="button">Colonne</button>
         </div></div>
         <div class="dd-row"><span class="dd-label">Tema</span><div class="theme-switch" role="group" aria-label="Tema">
           <button class="theme-opt" data-set="light" type="button">Chiaro</button><button class="theme-opt" data-set="dark" type="button">Scuro</button>
@@ -268,7 +270,7 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
       <g id="nodes"></g>
     </g>
   </svg>
-  <canvas id="tree" role="img" aria-label="Albero interattivo: le app sono le foglie, PDE Hub il tronco, motori e sistemi esterni le radici"></canvas>
+  <canvas id="tree" role="img" aria-label="Mappa interattiva animata di PDE Hub, delle app e dei sistemi collegati"></canvas>
   <div class="zoom">
     <button id="zin" aria-label="Ingrandisci">+</button>
     <button id="zout" aria-label="Riduci">−</button>
@@ -280,8 +282,8 @@ a.url{color:var(--c-accesso);font:12px var(--f-mono);word-break:break-all}
     <div class="home-welcome" role="dialog" aria-label="Benvenuto in PDE Life">
       <span class="hw-txt">Benvenuto in</span>
       <div class="pde-logo" role="img" aria-label="PDE Life — Chi. Cosa. Con chi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>LIFE</span></div><div class="pl-tag"><i class="c0">CHI.</i><em>I</em><i class="c1">COSA.</i><em>I</em><i class="c2">CON CHI.</i></div></div><div class="pl-wing"></div></div>
-      <p class="hw-sub">La mappa viva di PDE Hub: chi usa ogni app, con cosa parla e dove vanno i dati. Le app sono le foglie, i sistemi che le nutrono le radici. Clicca un elemento per i dettagli.</p>
-      <button class="hw-go" id="hw-go" type="button">Esplora l'albero</button>
+      <p class="hw-sub">La mappa viva di PDE Hub: chi usa ogni app, con cosa parla e dove vanno i dati. Il Hub è il sole, le app e i sistemi gli orbitano attorno. Clicca un pianeta per i dettagli.</p>
+      <button class="hw-go" id="hw-go" type="button">Esplora la mappa</button>
     </div>
   </div>
 
@@ -818,11 +820,12 @@ document.querySelectorAll("input.q").forEach(inp=>inp.addEventListener("input",e
 document.querySelectorAll("input.q").forEach(inp=>inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ const h=N.find(n=>n.g.classList.contains("hit")); if(h){ select(h.id); focusNode(h); closeMenu(); } }}));
 
 /* ============================================================
-   VISTA ALBERO VIVO — si dispone da sola a partire da N ed E:
-   foglie = app, bivio = Hub, colletto = Supabase, radici = motori, punte = sistemi esterni.
+   VISTE SU CANVAS — si dispongono da sole a partire da N ed E.
+   Solare: Hub = sole, poi orbite di Supabase, app, motori e, fuori, persone e sistemi esterni.
+   Albero: foglie = app, bivio = Hub, colletto = Supabase, radici = motori, punte = sistemi esterni.
    Legge selezione, filtri e ricerca dalle stesse classi usate dalla vista a colonne.
    ============================================================ */
-let vista="albero"; try{ if(localStorage.getItem("pde-life-vista")==="colonne") vista="colonne"; }catch(e){}
+let vista="solare"; try{ const v=localStorage.getItem("pde-life-vista2"); if(["solare","albero","colonne"].includes(v)) vista=v; }catch(e){}
 const TREE=(()=>{
   const cv=$("#tree"), g0=cv.getContext("2d"), TAU=Math.PI*2;
   let g=g0; // contesto su cui si sta disegnando: schermo o uno dei due strati fissi
@@ -859,6 +862,24 @@ const TREE=(()=>{
     if(a.col===3&&b.col===4) p.push([b.p[0]*.6+a.p[0]*.3,290]);
     if(a.col>=3&&a.col<5&&b.col===5) p.push([(a.p[0]+b.p[0])/2,600]);
     p.push(b.p); if(e.rev) p.reverse(); e.tp=curva(p); e.pt=campiona(p); });
+  const salva=v=>{ N.forEach(n=>(n.pos=n.pos||{})[v]=n.p); edges.forEach(e=>(e.vie=e.vie||{})[v]=[e.tp,e.pt]); };
+  salva("albero");
+  /* sistema solare: orbite ellittiche, raggi alternati per lasciare posto ai nomi in orizzontale */
+  const KX=1.5, ORB=[165,318,508,680], pol=(r,a)=>[Math.cos(a)*r*KX,Math.sin(a)*r];
+  const TINTE=["#3ee8ff","#6aa5ff","#ff7ab8","#5ff0b4","#c39bff","#b9c4d8","#ffd166"];
+  HUB.o=[0,0];
+  const orbita=(ns,r,da,salto)=>ns.forEach((n,i)=>n.o=[r+(salto?(i%2?salto:-salto):0),da+TAU*i/ns.length]);
+  const perAngolo=(ns,cols)=>ns.map(n=>{ let x=0,y=0; vicini(n).filter(m=>cols.includes(m.col)&&m.o).forEach(m=>{ x+=Math.cos(m.o[1]); y+=Math.sin(m.o[1]); }); return [n,Math.atan2(y,x)]; }).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+  orbita(A,ORB[1],-Math.PI,27); [...fam.values()].forEach((ns,i)=>ns.forEach(a=>a.tinta=a.st==="arriva"?"#8b98b0":TINTE[i%TINTE.length]));
+  orbita(S,ORB[0],-1.25,0); orbita(perAngolo(F,[2]),ORB[2],-Math.PI+.1,31); orbita(perAngolo(X.concat(P),[2,4]),ORB[3],-Math.PI+.12,0);
+  N.forEach(n=>{ n.p=pol(...n.o); const g=vicini(n).length; n.r=n===HUB?50:Math.min(19,(n.col===4?6:8)+g*.75); n.lune=n.col===2?Math.min(3,Math.floor(g/4)):0; });
+  edges.forEach(e=>{ const a=e.L.o,b=e.R.o; let p; const d0=b[1]-a[1],d=Math.atan2(Math.sin(d0),Math.cos(d0));
+    if(!a[0]||!b[0]){ const n=a[0]?a:b; p=[[0,0],pol(n[0]*.5,n[1]+.22),pol(...n)]; if(a[0]) p.reverse(); }
+    else { const m=Math.abs(a[0]-b[0])<70?Math.min(a[0],b[0])*.86:(a[0]+b[0])/2; p=[pol(...a),pol(m,a[1]+d*.05),pol(m*.97,a[1]+d*.35),pol(m*.97,a[1]+d*.65),pol(m,a[1]+d*.95),pol(...b)]; }
+    if(e.rev) p.reverse(); e.tp=curva(p); e.pt=campiona(p); });
+  salva("solare"); N.forEach(n=>n.p=n.pos.albero); // il legno qui sotto si calcola sulle posizioni dell'albero
+  function disponi(v){ N.forEach(n=>n.p=n.pos[v]); edges.forEach(e=>[e.tp,e.pt]=e.vie[v]); versione++; }
+  const stelle=[...Array(420)].map(()=>[Math.random()*4600-2300,Math.random()*3000-1500,Math.random()*1.5+.4,Math.random()*9]);
   const legno=d=>{ const q=new Path2D(); q.moveTo(-30+d,-10); q.bezierCurveTo(-26+d,80,-44+d,140,-150+d*3,205); q.lineTo(150-d*3,205); q.bezierCurveTo(44-d,140,26-d,80,30-d,-10); q.closePath();
     A.forEach(a=>{ const L=[],R=[]; for(let i=0;i<=16;i++){ const t=i/16,u=1-t,x=2*u*t*a.j[0]+t*t*a.p[0],y=2*u*t*a.j[1]+t*t*a.p[1],
       dx=2*u*a.j[0]+2*t*(a.p[0]-a.j[0]),dy=2*u*a.j[1]+2*t*(a.p[1]-a.j[1]),l=Math.hypot(dx,dy)||1,w=Math.max(1,17*Math.pow(u,1.3)+3.5-d); L.push([x-dy/l*w,y+dx/l*w]); R.unshift([x+dy/l*w,y-dx/l*w]); }
@@ -866,14 +887,8 @@ const TREE=(()=>{
   const W0=legno(0), W1=legno(3);
   const lucciole=[...Array(46)].map(()=>[Math.random()*1900-950,Math.random()*780-660,Math.random()*9]);
   /* colori */
-  let C={};
-  function colori(){
-    const cs=getComputedStyle(document.documentElement), v=x=>cs.getPropertyValue(x).trim(), l=document.documentElement.dataset.theme==="light";
-    C={t:{},fg:v("--fg"),acc:v("--c-accesso"),dati:v("--c-dati"),fun:v("--c-funzione"),est:v("--c-esterno"),aut:v("--c-auto"),leg:v("--legacy"),l,
-      ...(l?{cielo:"#c4e4fb",terra:["#e9e0d3","#e2d7c7","#d9ccb9"],erba:"#5fae7e",w0:"#8d7461",w1:"#b39a86",tubo:"#ffffff",ombra:"#f3f6fb",ombraT:"#ebe3d7",foglia:"#22b573",foglia2:"#12905a",fogl:"#4fbd8a",arr:"#e39a1c",arr2:"#e6b55e",sole:"#eba512",luc:"#7fd6a8",hub:"#ffffff"}
-        :{cielo:"#0f4d63",terra:["#1b1a24","#110f19","#07070e"],erba:"#2f6b5a",w0:"#3a617f",w1:"#1d3950",tubo:"#0d1c2e",ombra:"#06101c",ombraT:"#110f19",foglia:"#45f0a6",foglia2:"#1fb57d",fogl:"#1a8f66",arr:"#ffb547",arr2:"#b57a22",sole:"#ffe9a8",luc:"#9dffd0",hub:"#0b2136"})};
-    Object.entries(TYPES).forEach(([k,t])=>C.t[k]=v(t.c.slice(4,-1))); versione++;
-  }
+  const C={l:false,fg:"#e8f0fb",acc:"#3ee8ff",dati:"#a98bff",fun:"#5b8cff",est:"#ffb547",aut:"#45f0a6",leg:"#8b98b0",cielo:"#0f4d63",terra:["#1b1a24","#110f19","#07070e"],erba:"#2f6b5a",w0:"#3a617f",w1:"#1d3950",tubo:"#0d1c2e",ombra:"#06101c",ombraT:"#110f19",foglia:"#45f0a6",foglia2:"#1fb57d",fogl:"#1a8f66",arr:"#ffb547",arr2:"#b57a22",sole:"#ffe9a8",luc:"#9dffd0",hub:"#0b2136",
+    t:{accesso:"#3ee8ff",dati:"#a98bff",funzione:"#5b8cff",esterno:"#ffb547",auto:"#45f0a6",auth:"#ff5fa2",link:"#7d8aa3"}};
   /* disegno */
   const macchie={};
   const macchia=c=>{ if(!macchie[c]){ const m=document.createElement("canvas"); m.width=m.height=128; const k=m.getContext("2d"),q=k.createRadialGradient(64,64,0,64,64,64); q.addColorStop(0,c); q.addColorStop(1,c+"00"); k.fillStyle=q; k.fillRect(0,0,128,128); macchie[c]=m; } return macchie[c]; };
@@ -881,22 +896,57 @@ const TREE=(()=>{
   const punto=(x,y,r,c)=>{ g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); };
   const scritta=(t,x,y,z,b,ombra)=>{ g.font=`${b} ${z}px Montserrat,"Segoe UI",sans-serif`; g.textAlign="center"; g.textBaseline="middle"; if(ombra){ g.lineJoin="round"; g.lineWidth=4; g.strokeStyle=ombra; g.strokeText(t,x,y); } g.fillStyle=C.fg; g.fillText(t,x,y); };
   const corto=(t,m)=>t.length>m?t.slice(0,m-1)+"…":t;
-  let T=0,last=0,cw=0,ch=0,dpr=1;
+  let versione=0,T=0,last=0,cw=0,ch=0,dpr=1;
   function misura(){ dpr=Math.min(cv.clientWidth>1100?1.5:2,devicePixelRatio||1); const w=cv.clientWidth,h=cv.clientHeight; if(w!==cw||h!==ch||cv.width!==Math.round(w*dpr)){ cw=w; ch=h; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); } }
-  let chiave="", versione=0, acceso=()=>true, spento=.14, dim=false;
+  let chiave="", acceso=()=>true, spento=.14, dim=false;
   const al=n=>g.globalAlpha=acceso(n)?1:spento;
   function prepara(k,s){ g=k; if(k!==g0){ k.canvas.width=cv.width; k.canvas.height=cv.height; } k.setTransform(1,0,0,1,0,0); k.globalAlpha=1; k.clearRect(0,0,cv.width,cv.height); k.setTransform(s,0,0,s,-vb.x*s,-vb.y*s); }
+  function tubiFermi(){
+    g.lineCap="round";
+    edges.forEach(e=>{ if(!TYPES[e.t].on) return; const on=dim&&e.g.classList.contains("on"), k=dim?(on?1:.05):(e.o.dashed?.6:.85);
+      g.setLineDash([]); g.globalAlpha=.5*k; g.strokeStyle=C.tubo; g.lineWidth=5; g.stroke(e.tp);
+      g.globalAlpha=(on?.8:C.l?.4:.28)*k; g.strokeStyle=C.t[e.t]; g.lineWidth=1.3; if(e.o.dashed) g.setLineDash([4,6]); g.stroke(e.tp); });
+    g.setLineDash([]);
+  }
+  /* ── sistema solare ── */
+  const via=(r)=>{ g.beginPath(); g.ellipse(0,0,r*KX,r,0,0,TAU); };
+  function solareSotto(s){
+    prepara(sotto,s);
+    alone(-900,-420,760,"#3b1d6e",.4); alone(980,460,820,"#0b4a6e",.4); alone(0,0,980,"#16357c",.55);
+    stelle.forEach(q=>{ g.globalAlpha=.35+.05*q[3]; punto(q[0],q[1],q[2],"#cfe0ff"); });
+    [C.dati,C.acc,C.fun,C.est].forEach((c,i)=>{ g.setLineDash([]); g.strokeStyle=c; g.globalAlpha=.05; g.lineWidth=i===1||i===2?70:26; via(ORB[i]); g.stroke(); g.globalAlpha=.32; g.lineWidth=1.2; via(ORB[i]); g.stroke(); });
+    tubiFermi();
+  }
+  function pianeta(x,y,r,c){ alone(x,y,r*3,c,.5); const q=g.createRadialGradient(x-r*.4,y-r*.45,r*.05,x,y,r*1.1); q.addColorStop(0,"#ffffff"); q.addColorStop(.3,c); q.addColorStop(1,"#0a1330"); punto(x,y,r,q); }
+  const tinta=n=>n.tinta||(n.st?C.leg:n.col===0?C.sole:n.col===3?C.dati:n.col===5?C.est:n.id.startsWith("a_")?C.aut:C.fun);
+  function solareSopra(s){
+    prepara(sopra,s);
+    N.forEach(n=>{ if(n===HUB) return; al(n); const [x,y]=n.p,r=n.r; 
+      if(n.id==="sb_db"||n.id==="bookup"){ g.strokeStyle=tinta(n); g.lineWidth=3; const o=g.globalAlpha; g.globalAlpha=o*.75; g.beginPath(); g.ellipse(x,y,r*1.95,r*.6,-.35,Math.PI,TAU); g.stroke(); g.globalAlpha=o; pianeta(x,y,r,tinta(n)); g.globalAlpha=o*.95; g.beginPath(); g.ellipse(x,y,r*1.95,r*.6,-.35,0,Math.PI); g.stroke(); g.globalAlpha=o; }
+      else pianeta(x,y,r,tinta(n)); });
+    N.forEach(n=>{ if(n===HUB) return; al(n); const z=n.col===2?16:n.col===4?13:n.col===3?13.5:16; scritta(corto(n.label,24),n.p[0],n.p[1]+n.r+(n.col===2?16:13),z,n.col===4?500:700,"#070f22"); });
+  }
+  function sole(){ al(HUB); if(g.globalAlpha<.5) g.globalAlpha=.5; const k=1+.05*Math.sin(T*1.8);
+    alone(0,0,210*k,"#ff9d2e",.7); alone(0,0,105*k,"#ffe3a0",.95);
+    const o=g.globalAlpha; g.strokeStyle="#ffcf7a"; g.lineWidth=2; for(let i=0;i<3;i++){ g.globalAlpha=o*(.45-.12*i); const q=T*(.35-.12*i)*(i%2?-1:1); g.beginPath(); g.arc(0,0,60+i*11,q,q+2.2); g.stroke(); g.beginPath(); g.arc(0,0,60+i*11,q+Math.PI,q+Math.PI+1.4); g.stroke(); } g.globalAlpha=o;
+    const q=g.createRadialGradient(-14,-16,4,0,0,52); q.addColorStop(0,"#fff8e2"); q.addColorStop(.55,"#ffcf6b"); q.addColorStop(1,"#f08a1c"); punto(0,0,50,q);
+    g.fillStyle="#0f1c4d"; g.textAlign="center"; g.textBaseline="middle"; g.font='700 23px Montserrat,"Segoe UI",sans-serif'; g.fillText("PDE",0,-9); g.font='500 17px Montserrat,"Segoe UI",sans-serif'; g.fillText("Hub",0,13); }
+  function solareVivo(){
+    /* stelle che brillano e comete lungo le orbite */
+    for(let i=0;i<70;i++){ const q=stelle[i]; g.globalAlpha=Math.max(0,.55*Math.sin(T*1.1+q[3]*3)); punto(q[0],q[1],q[2]+.9,"#ffffff"); }
+    g.lineCap="round"; g.setLineDash([]); [C.dati,C.acc,C.fun,C.est].forEach((c,i)=>{ const a=T*(.2-.035*i)*(i%2?-1:1)+i*1.7, v=i%2?1:-1; g.strokeStyle=c;
+      for(let k=0;k<12;k++){ g.globalAlpha=(dim?.3:.85)*(1-k/12); g.lineWidth=3.4*(1-k/14); g.beginPath(); g.ellipse(0,0,ORB[i]*KX,ORB[i],0,Math.min(a+v*k*.035,a+v*(k+1)*.035),Math.max(a+v*k*.035,a+v*(k+1)*.035)); g.stroke(); }
+      const t=pol(ORB[i],a); g.globalAlpha=dim?.4:1; alone(t[0],t[1],14,c,.8); punto(t[0],t[1],2.6,"#ffffff"); });
+  }
+  function lune(){ A.forEach(n=>{ al(n); const o=g.globalAlpha; for(let i=0;i<n.lune;i++){ const a=T*(.9-.2*i)+i*2.1+n.o[1]*3, d=n.r+9+i*6; g.globalAlpha=o*.9; punto(n.p[0]+Math.cos(a)*d*1.25,n.p[1]+Math.sin(a)*d*.62,2.3,"#dfe9ff"); } }); }
+  /* ── albero ── */
   /* strato sotto: cielo, terra, legno, tubi fermi */
   function disegnaSotto(s){
     prepara(sotto,s); alone(0,-250,760,C.cielo,.55);
     const x0=Math.min(vb.x,-3000),x1=Math.max(vb.x+vb.w,3000),y1=Math.max(2500,vb.y+vb.h),gr=g.createLinearGradient(0,150,0,760); gr.addColorStop(0,C.terra[0]); gr.addColorStop(.25,C.terra[1]); gr.addColorStop(1,C.terra[2]);
     g.beginPath(); g.moveTo(x0,160); g.quadraticCurveTo(0,120,x1,160); g.strokeStyle=C.erba; g.lineWidth=5; g.stroke(); g.lineTo(x1,y1); g.lineTo(x0,y1); g.fillStyle=gr; g.fill();
     for(const [q,c] of [[W0,C.w0],[W1,C.w1]]){ g.fillStyle=c; g.fill(q); q.rami.forEach(r=>g.fill(r)); }
-    g.lineCap="round";
-    edges.forEach(e=>{ if(!TYPES[e.t].on) return; const on=dim&&e.g.classList.contains("on"), k=dim?(on?1:.05):(e.o.dashed?.6:.85);
-      g.setLineDash([]); g.globalAlpha=.5*k; g.strokeStyle=C.tubo; g.lineWidth=5; g.stroke(e.tp);
-      g.globalAlpha=(on?.8:C.l?.4:.28)*k; g.strokeStyle=C.t[e.t]; g.lineWidth=1.3; if(e.o.dashed) g.setLineDash([4,6]); g.stroke(e.tp); });
-    g.setLineDash([]);
+    tubiFermi();
   }
   /* strato sopra: nodi fermi e nomi */
   function disegnaSopra(s){
@@ -918,32 +968,33 @@ const TREE=(()=>{
     misura(); if(!cw) return;
     const s=cw/vb.w*dpr; dim=world.classList.contains("dim"); spento=C.l?.2:.14; acceso=n=>!dim||n.g.classList.contains("on");
     let k=[vb.x,vb.y,vb.w,cv.width,cv.height,versione,dim].join(); for(const t in TYPES) k+=TYPES[t].on?1:0; if(dim){ N.forEach(n=>k+=acceso(n)?1:0); edges.forEach(e=>k+=e.g.classList.contains("on")?1:0); }
-    if(k!==chiave){ chiave=k; disegnaSotto(s); disegnaSopra(s); }
+    if(k!==chiave){ chiave=k; const S=vista==="solare"; (S?solareSotto:disegnaSotto)(s); (S?solareSopra:disegnaSopra)(s); }
     prepara(g0,s); const incolla=q=>{ g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.drawImage(q.canvas,0,0); g.setTransform(s,0,0,s,-vb.x*s,-vb.y*s); };
-    incolla(sotto); impulsi();
+    incolla(sotto); if(vista==="solare") solareVivo(); impulsi();
+    if(vista==="solare"){ sole(); incolla(sopra); lune(); } else {
     A.forEach(a=>{ al(a); g.globalAlpha*=.8; g.fillStyle=a.st==="arriva"?C.arr2:C.fogl; for(let i=0;i<7;i++){ const t=.5+i*.065,u=1-t,d=i%2?1:-1; g.save(); g.translate(2*u*t*a.j[0]+t*t*a.p[0],2*u*t*a.j[1]+t*t*a.p[1]); g.rotate(a.an+d*.95+Math.sin(T+i+a.an*3)*.1); g.beginPath(); g.moveTo(3,0); g.quadraticCurveTo(12,-8,23,0); g.quadraticCurveTo(12,8,3,0); g.fill(); g.restore(); } });
     lucciole.forEach(f=>{ g.globalAlpha=.25+.25*Math.sin(T*1.4+f[2]*5); alone(f[0]+Math.sin(T*.3+f[2])*30,f[1]+Math.cos(T*.4+f[2]*2)*22,9,C.luc,.9); });
     A.forEach(a=>{ al(a); const [x,y]=a.p, ar=a.st==="arriva", c=ar?C.arr:C.foglia; alone(x,y,46,c,.35); g.save(); g.translate(x,y); g.rotate(a.an+Math.sin(T*.9+a.an*4)*.08);
       for(const [r,l,q] of [[0,36,c],[-.75,25,ar?c:C.foglia2],[.75,25,ar?c:C.foglia2]]){ g.save(); g.rotate(r); g.fillStyle=q; g.beginPath(); g.moveTo(-4,0); g.quadraticCurveTo(l*.4,-l*.42,l,0); g.quadraticCurveTo(l*.4,l*.42,-4,0); g.fill(); g.restore(); } g.restore(); });
-    incolla(sopra);
-    N.forEach(n=>{ const q=n.g.classList; if(!q.contains("sel")&&!q.contains("hit")) return; const r=n===HUB?52:n.col===2?34:n.id==="sb_db"?24:18; g.strokeStyle=C.acc; g.lineWidth=2.5; g.beginPath(); g.arc(n.p[0],n.p[1],r+3*Math.sin(T*3),0,TAU); g.stroke(); });
+    incolla(sopra); }
+    N.forEach(n=>{ const q=n.g.classList; if(!q.contains("sel")&&!q.contains("hit")) return; const r=vista==="solare"?n.r+(n===HUB?14:9):n===HUB?52:n.col===2?34:n.id==="sb_db"?24:18; g.strokeStyle=C.acc; g.lineWidth=2.5; g.beginPath(); g.arc(n.p[0],n.p[1],r+3*Math.sin(T*3),0,TAU); g.stroke(); });
     g.globalAlpha=1;
   }
-  function giro(t){ if(vista==="albero"){ if(!still) T+=Math.min(.05,(t-last)/1000); disegna(); } last=t; requestAnimationFrame(giro); }
+  function giro(t){ if(vista!=="colonne"){ if(!still) T+=Math.min(.05,(t-last)/1000); disegna(); } last=t; requestAnimationFrame(giro); }
   /* clic e puntatore */
   const trova=ev=>{ const r=cv.getBoundingClientRect(),q=vb.w/r.width,x=vb.x+(ev.clientX-r.left)*q,y=vb.y+(ev.clientY-r.top)*q; let b=null,d=Math.max(32,16*q); N.forEach(n=>{ const k=Math.hypot(n.p[0]-x,n.p[1]-y)-(n===HUB?22:0); if(k<d){ d=k; b=n; } }); return b; };
   cv.addEventListener("click",ev=>{ if(moved){ moved=false; return; } const n=trova(ev); n?select(n.id):azzera(); });
   cv.addEventListener("pointermove",ev=>{ if(!pts.size) cv.style.cursor=trova(ev)?"pointer":""; });
   if(document.fonts) document.fonts.load('700 14px Montserrat').then(()=>versione++,()=>{}); // i nomi si ridisegnano quando arriva il carattere
-  return {avvia(){ colori(); requestAnimationFrame(giro); },colori};
+  return {avvia(){ requestAnimationFrame(giro); },disponi};
 })();
-function fitAlbero(){
-  const r=stage.getBoundingClientRect(), W=1960,H=1440; if(!r.width||!r.height) return;
+function fitCanvas(){
+  const r=stage.getBoundingClientRect(), sol=vista==="solare", W=sol?2160:1960, H=sol?1500:1440; if(!r.width||!r.height) return;
   const s=Math.max(Math.min(r.width/W,r.height/H),r.width<760?.42:0); // su telefono parte leggibile, centrato sul Hub
-  vb.w=r.width/s; vb.h=r.height/s; vb.x=-vb.w/2; vb.y=20-vb.h/2; setVB();
+  vb.w=r.width/s; vb.h=r.height/s; vb.x=-vb.w/2; vb.y=(sol?8:20)-vb.h/2; setVB();
 }
 function mostraVista(v){
-  vista=v; document.body.dataset.vista=v; try{ localStorage.setItem("pde-life-vista",v); }catch(e){}
+  vista=v; document.body.dataset.vista=v; if(v!=="colonne") TREE.disponi(v);
   document.querySelectorAll(".vista-opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.vista===v?"true":"false")); fit();
 }
 function azzera(){ clearSel(); audSel=null; Object.entries(audChips).forEach(([k,b])=>b.setAttribute("aria-pressed",k==="all"?"true":"false")); }
@@ -955,7 +1006,7 @@ const svg=$("#map"), stage=$("#stage");
 let vb={x:0,y:0,w:SIZE.W,h:SIZE.H};
 function setVB(){ svg.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
 function fit(){
-  if(vista==="albero"){ fitAlbero(); return; }
+  if(vista!=="colonne"){ fitCanvas(); return; }
   const r=stage.getBoundingClientRect(), pad=40;
   const W=SIZE.W+pad*2, H=SIZE.H+pad;
   const ar=r.width/r.height;
@@ -973,7 +1024,7 @@ function zoomAt(f,cx,cy){
 }
 function focusNode(n){
   const r=stage.getBoundingClientRect();
-  if(vista==="albero") n={x:n.p[0],y:n.p[1],w:0,h:0};
+  if(vista!=="colonne") n={x:n.p[0],y:n.p[1],w:0,h:0};
   const s=r.width/vb.w;
   vb.x=n.x+n.w/2-(r.width<760?r.width/2:(r.width-400)/2)/s; vb.y=n.y+n.h/2-(r.width<760?r.height*0.22:r.height/2)/s; setVB();
 }
@@ -1019,7 +1070,6 @@ document.addEventListener("click",closeMenu);
 /* ── tema: stessa chiave del PDE Hub ── */
 function applyTheme(t){
   if(t==="light") document.documentElement.setAttribute("data-theme","light"); else document.documentElement.removeAttribute("data-theme");
-  TREE.colori();
   document.querySelectorAll(".theme-opt[data-set]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.set===(t==="light"?"light":"dark")?"true":"false"));
 }
 let tema="dark"; try{ tema=localStorage.getItem("pde-hub-theme")==="light"?"light":"dark"; }catch(e){}
@@ -1035,7 +1085,7 @@ $("#welcome").addEventListener("pointerdown",ev=>{ ev.stopPropagation(); if(ev.t
 $("#dd-welcome").addEventListener("click",()=>{ closeMenu(); openWelcome(); });
 let visto=false; try{ visto=sessionStorage.getItem("pde-life-benvenuto")==="1"; }catch(e){}
 if(!visto) openWelcome();
-document.querySelectorAll(".vista-opt").forEach(b=>b.addEventListener("click",()=>mostraVista(b.dataset.vista)));
+document.querySelectorAll(".vista-opt").forEach(b=>b.addEventListener("click",()=>{ mostraVista(b.dataset.vista); try{ localStorage.setItem("pde-life-vista2",b.dataset.vista); }catch(e){} }));
 mostraVista(vista);
 TREE.avvia();
 </script>
