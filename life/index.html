@@ -388,6 +388,9 @@ const N = [
   {id:"events", col:2, g:"Comunicazione", label:"BookUp Events", sub:"regia eventi", who:["gest"], url:"https://albertospde.github.io/pde-hub/events/",
    desc:"Calendario unico di eventi editori, saloni e bookclub. Le proposte degli editori (ed_eventi) arrivano dalla Publisher Edition: qui si confermano, modificano o annullano e l'editore vede subito l'esito.",
    tab:["ed_eventi","ev_eventi","ev_saloni","ev_bookclub"]},
+  {id:"contattaci", col:2, g:"Comunicazione", label:"PDE Contattaci", sub:"richieste dai siti", who:["gest"], url:"https://albertospde.github.io/contattaci/",
+   desc:"Richieste di contatto di editori, librai, lettori e curiosi da pde.it e indielibri.it: chi scrive sceglie chi è e il motivo, e la richiesta va da sola all'ufficio giusto (altrimenti in Da smistare). Stato, assegnazione, note, risposte e storico; tendine e uffici si modificano dall'app. Visibile solo ad Alberto, Elisa ed Emidio. Il modulo (modulo.html?sito=pde o indie) è pronto ma non ancora sui siti, che sono in rifacimento. Nessuna mail automatica per ora.",
+   tab:["ct_richieste","ct_storico","ct_voci","ct_uffici","ct_invii"], fn:["contattaci-ricevi"]},
   {id:"indie", col:2, g:"Comunicazione", label:"Indie Libri", sub:"librerie indipendenti", who:ALL_INT, url:"https://albertospde.github.io/indie-libri/",
    desc:"La rivista delle librerie indipendenti: numeri, anagrafiche, invio agli agenti.", tab:["indie_rivista_* (RPC)","indie_agenti_lista"]},
   {id:"newsweek", col:2, g:"Comunicazione", label:"PDE Newsweek", sub:"novità della settimana", who:ALL_INT, url:"https://albertospde.github.io/newsweek/",
@@ -468,6 +471,8 @@ const N = [
    desc:"Proxy per scaricare le copertine dai siti che non permettono il caricamento diretto dal browser."},
   {id:"f_sfondo", col:4, g:"Servizi", label:"sfondo-feed", sub:"feed settimana", st:"arriva", who:[],
    desc:"Prepara il feed del lancio della settimana per PDE Settimana."},
+  {id:"f_contatti", col:4, g:"Servizi", label:"contattaci-ricevi", sub:"modulo dei siti", who:[],
+   desc:"Unico ingresso pubblico delle richieste di contatto: dà al modulo le tendine e salva le richieste già smistate (ct_ricevi). Freno antispam: campo trappola, tempo minimo, 5 invii l'ora per persona e 100 in tutto. Non fa leggere nulla."},
   {id:"f_tumail", col:4, g:"Servizi", label:"ticketup-mail", sub:"notifiche ticket", st:"arriva", who:[],
    desc:"Manda le mail di TicketUp (chiave Resend tra i segreti del progetto)."},
   {id:"f_presenze", col:4, g:"Servizi", label:"smooth-endpoint", sub:"promemoria presenze", who:[],
@@ -511,6 +516,8 @@ const N = [
    desc:"Dati di mercato e ranking vendite libri."},
   {id:"x_cover", col:5, g:"Mercato", label:"Siti copertine", sub:"IBS · laFeltrinelli · Mondadori · OpenLibrary · Google Books", ext:true,
    desc:"Fonti delle copertine per EAN usate da Ricerca Copertine e Newsweek."},
+  {id:"x_siti", col:5, g:"Siti PDE", label:"pde.it · indielibri.it", sub:"in rifacimento", ext:true, url:"https://www.pde.it/", who:[],
+   desc:"I due siti pubblici, in rifacimento: nella pagina Contattaci useranno il modulo di PDE Contattaci."},
   {id:"x_resend", col:5, g:"Posta", label:"Resend", sub:"email transazionali", ext:true, desc:"Servizio di invio email usato dalle edge function."},
   {id:"x_outlook", col:5, g:"Posta", label:"Outlook", sub:"bozze .eml", ext:true, desc:"PDE Festival prepara la risposta a Messaggerie come .eml che Outlook apre pronta da inviare; le mail di Messaggerie entrano trascinando .msg/.eml."}
 ];
@@ -521,14 +528,14 @@ const E = [
   ["u_editori","publisher","accesso","accesso diretto"],["u_librerie","libra","accesso","accesso diretto"],
   ["hub","sb_auth","auth","sessione condivisa"],["hub","f_hubut","auth","primo accesso"],
 
-  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","converti","copertine","libra","snellino","events","indie","newsweek","planning","parking","utenti","chivede","utilizzo"]
+  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","converti","copertine","libra","snellino","events","contattaci","indie","newsweek","planning","parking","utenti","chivede","utilizzo"]
     .map(a=>["hub",a,"accesso","scheda interna"]),
   ["hub","ticketup","accesso","in arrivo",{dashed:true}],["hub","settimana","accesso","in arrivo",{dashed:true}],
   ["hub","x_rpn","link","link esterno"],["hub","x_meli","link","link esterno"],["hub","x_gfk","link","link esterno"],["hub","x_zuc","link","link esterno"],
   ["hub","sb_storage","link","template upload"],
 
   // app → DB
-  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","libra","events","indie","newsweek","parking","ticketup"]
+  ...["giro","bookup","analisi","publisher","qdm","festival","ndc","condizioni","libra","events","contattaci","indie","newsweek","parking","ticketup"]
     .map(a=>[a,"sb_db","dati","tabelle / RPC"]),
   ["bookup","sb_storage","dati","materiali PDF"],["publisher","sb_auth","auth","account editori"],
   ["libra","sb_legacy","auth","librerie (legacy)",{dashed:true}],["planning","sb_auth","auth","login"],
@@ -549,6 +556,7 @@ const E = [
   ["libra","f_rpnsync","funzione"],["libra","f_recup","funzione","",{dashed:true}],
   ["copertine","f_cop","funzione"],["newsweek","f_cop","funzione"],["newsweek","f_ou","funzione","titoli mancanti"],
   ["settimana","f_sfondo","funzione","",{dashed:true}],["ticketup","f_tumail","funzione","",{dashed:true}],
+  ["contattaci","f_contatti","funzione","modulo di prova"],["f_contatti","sb_db","dati","ct_richieste"],["x_siti","f_contatti","esterno","modulo Contattaci",{dashed:true}],
   ["utenti","f_hubut","funzione","gestione utenti"],["f_hubut","sb_db","dati","utenti_accessi, hub_categorie, agenti_pde, ed_accessi, ed_editori"],["hub","sb_db","dati","utenti_accessi (spunte), hub_categorie (basi)"],
   ["qdm","a_gfk","auto","⟳ Aggiorna da GfK"],
   ["festival","x_outlook","esterno","bozza .eml"],

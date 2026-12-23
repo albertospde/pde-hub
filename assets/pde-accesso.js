@@ -47,6 +47,7 @@
     'https://bi.gfk-e.com/signin/': { nome: 'GfK Book Insights', gruppi: INT, esterno: true },
     [B + 'pde-hub/publisher/']: { nome: 'BookUp Publisher Edition', gruppi: ['gest', 'editori'] },
     [B + 'pde-hub/events/']: { nome: 'BookUp Events Edition', gruppi: ['gest'] },
+    [B + 'contattaci/']: { nome: 'PDE Contattaci', gruppi: ['gest'] },
     [B + 'newsweek/']: { nome: 'PDE Newsweek', gruppi: INT },
     [B + 'indie-libri/']: { nome: 'Indie Libri', gruppi: INT },
     'https://rpn.feltrinelli.it/#/auth/login': { nome: 'PDE RPN', gruppi: TUTTI, esterno: true },
