@@ -354,7 +354,7 @@ const N = [
    tab:["titoli","prenotato","lanci_settimanali","novita_fuori_lancio","giri","calendario_giri","ranking_editori","spalmatura_obiettivo","fatturato_lanci_mensile"],
    fn:["giro-lanci-sync","giro-prenotato-sync","rpn-cedola-sync","rpn-titoli-cedola","rpn-titoli-storico","rpn-terne-sync","rpn-obiettivi","sftp-messaggerie"]},
   {id:"bookup", col:2, g:"Tool interni", label:"BookUp", sub:"prenotazioni RPN librerie", who:["gest","team","agenti"], url:"https://albertospde.github.io/prenota/",
-   desc:"Il cuore operativo per agenti e team: prenotazioni RPN, ordini urgenti e sospesi, ordini di rifornimento, upload diretto MELI, consultazione titoli e disponibilità, materiali PDF dei giri, autorizzazione rese, inevasi, condizioni librai, iscrizione titoli a lancio.",
+   desc:"Il cuore operativo per agenti e team: prenotazioni RPN, ordini urgenti e sospesi, ordini di rifornimento, upload diretto MELI, consultazione titoli e disponibilità (con la data prevista di arrivo inserita in PDE Analisi), materiali PDF dei giri, autorizzazione rese, inevasi, condizioni librai, iscrizione titoli a lancio.",
    tab:["ordini_urgenti","ordini_sospesi","anagrafiche_clienti","titoli","titoli_manuali","prenotazioni_manuali","materiali_pdf","trasm_titoli_log","rifornimento_trasmessi","titoli_novita"],
    fn:["rpn-sync","rpn-trasmissione","ou-titoli","ou-condizioni","meli-storici","condizioni-librai","giro-prenotato-sync","rpn-clienti-sync"]},
   {id:"analisi", col:2, g:"Tool interni", label:"PDE Analisi", sub:"dati Messaggerie", who:["gest","team"], url:"https://albertospde.github.io/pde-analisi/",
@@ -535,6 +535,7 @@ const E = [
 
   // app → edge function
   ["bookup","f_rpnsync","funzione"],["bookup","f_rpntrasm","funzione"],["bookup","f_ou","funzione","ordini urgenti"],["bookup","f_cond","funzione"],["bookup","f_oucond","funzione","sconto base cliente"],["bookup","f_storici","funzione","storici titolo"],
+  ["analisi","bookup","dati","data prevista di arrivo"],
   ["bookup","f_giro","funzione"],["bookup","f_terne","funzione","clienti"],
   ["giro","f_giro","funzione"],["giro","f_cedola","funzione","pubblica cedola"],["giro","f_terne","funzione","terne"],["giro","f_sftp","funzione","modulo SFTP"],
   ["analisi","f_sftp","funzione","file del mattino"],
