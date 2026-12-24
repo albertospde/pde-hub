@@ -495,7 +495,7 @@ const N = [
   {id:"a_parking", col:4, g:"Automazioni", label:"Parking4US sync", sub:"sync_calendario.py", who:[],
    desc:"Dal PC di Alberto copia le prenotazioni dei 4 colleghi nel calendario di PDE Parking (a mano o ogni 15 minuti)."},
   {id:"a_agent", col:4, g:"Automazioni", label:"PDE Agent AI", sub:"agente-ai · in attesa della chiave API", st:"arriva", who:["gest"], fn:["agente-ai"],
-   desc:"In attesa: funzione e RPC sono pronte su Supabase, manca la chiave API di Anthropic (a consumo), quindi il riquadro nella home del Hub è nascosto. Quando sarà attivo lo vedrà solo Alberto. L'edge function agente-ai fa rispondere Claude su numeri, lanci, vendite e app PDE: legge il database in sola lettura con la RPC agente_ai_sql (login di chi chiede, tabelle di credenziali bloccate) e questa mappa. Richiede il segreto ANTHROPIC_API_KEY; ogni domanda ha un costo."},
+   desc:"In attesa: funzione e RPC sono pronte su Supabase, manca la chiave API di Anthropic (a consumo), quindi la chat (bolla in basso a destra nella home del Hub, visibile solo ad Alberto) si apre ma non risponde ancora. L'edge function agente-ai fa rispondere Claude su numeri, lanci, vendite e app PDE: legge il database in sola lettura con la RPC agente_ai_sql (login di chi chiede, tabelle di credenziali bloccate) e questa mappa. Richiede il segreto ANTHROPIC_API_KEY; ogni domanda ha un costo."},
 
   // ---- col 5: esterni
   {id:"x_claude", col:5, g:"Servizi", label:"Claude (Anthropic)", sub:"api.anthropic.com", ext:true, who:[],

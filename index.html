@@ -592,12 +592,12 @@ html[data-theme="light"] body.ruolo-interno::after { background-image: var(--fil
    sotto l'organizzazione del team per sede, poi le app in colonne (una colonna per sezione) ── */
 main.home-wide { max-width: 1680px; }
 .home-cal { display: none; }
-body.vede-calendario .home-cal { display: block; margin-bottom: 44px; }
+body.vede-calendario .home-cal { display: block; margin-bottom: 24px; }
 .hc-row { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
 .hc-lato .hc-side { margin-top: 0; }
 /* Colonna sinistra: calendario e, subito sotto nella stessa larghezza, l'organizzazione del team (più compatta) */
 .hc-sx { min-width: 0; }
-.hc-sx .hc-team { margin-top: 22px; }
+.hc-sx .hc-team { margin-top: 12px; }
 .hc-sx .hc-sede { padding: 0 12px; }
 .hc-sx .hc-sede-col2 { gap: 0 12px; }
 .hc-sx .hc-sedi { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -617,8 +617,15 @@ html:not([data-theme="light"]) .hc-main {
 }
 html:not([data-theme="light"]) .hc-main .hc-grid { background: #121d49; }
 html:not([data-theme="light"]) .hc-main .hc-day.we { background: rgba(168,180,255,.07); }
-.hc-team { margin-top: 26px; }
-.hc-team h5 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-bottom: 10px; }
+.hc-team { border: 1px solid var(--hc-line); border-radius: 12px; background: var(--surface); }
+.hc-team summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; cursor: pointer; list-style: none; border-radius: 12px; }
+.hc-team summary::-webkit-details-marker { display: none; }
+.hc-team summary:hover .hc-team-clic { text-decoration: underline; }
+.hc-team-tit { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.hc-team-clic { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--accent); }
+.hc-team-clic::after { content: "clicca per vedere ▾"; }
+.hc-team[open] .hc-team-clic::after { content: "chiudi ▴"; }
+#hc-pres { padding: 4px 14px 12px; }
 .hc-sedi { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
 .hc-sede-col2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: start; }
 .hc-sede { min-width: 0; padding: 0 18px; }
@@ -708,6 +715,9 @@ html[data-theme="light"] .home-cal { --hc-line: rgba(26,45,107,.34); }
 .hc-day .hc-ev { display: block; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 0; }
 .hc-grid.espanso .hc-day, .hc-grid.espanso .hc-wk { height: auto; min-height: 96px; }
 .hc-grid.espanso .hc-day .hc-ev { white-space: normal; display: -webkit-box; }
+/* Vista settimana: una riga sola, un po' più alta */
+.hc-grid.settimana .hc-day, .hc-grid.settimana .hc-wk { height: 116px; border-bottom: none; }
+.hc-grid.settimana.espanso .hc-day, .hc-grid.settimana.espanso .hc-wk { height: auto; min-height: 116px; }
 .hc-add {
   position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 7px; padding: 0;
   border: 1px solid var(--hc-line); background: var(--blue-deep); color: var(--accent);
@@ -748,18 +758,38 @@ html[data-theme="light"] .an-orario input { color-scheme: light; }
 .hc-pres td:first-child { white-space: nowrap; font-weight: 600; width: 1%; }
 .hc-pres td small { color: var(--muted); }
 .hc-vuoto { font-size: 12px; color: var(--muted); padding: 4px 0; }
-.hc-frase { margin: 26px 0 8px; padding: 18px 20px; border-left: 3px solid var(--accent); background: rgba(0,180,232,.06); border-radius: 0 12px 12px 0; }
+.hc-frase { display: none; max-width: 760px; margin: 34px auto 8px; padding: 18px 20px; border-left: 3px solid var(--accent); background: rgba(0,180,232,.06); border-radius: 0 12px 12px 0; }
+body.vede-calendario .hc-frase { display: block; }
 .hc-frase blockquote { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-style: italic; line-height: 1.5; }
 .hc-frase blockquote::before { content: "“"; color: var(--accent); }
 .hc-frase blockquote::after { content: "”"; color: var(--accent); }
 .hc-frase figcaption { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .hc-frase figcaption span::before { content: "— "; }
-/* PDE Agent AI: tra il benvenuto e il calendario, solo per chi è in data-solo-per */
-.home-agent { margin-bottom: 16px; padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
-.ha-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+/* PDE Agent AI: bolla in basso a destra nella home e chat che si apre sopra, solo per chi è in data-solo-per */
+.home-agent { position: fixed; right: 22px; bottom: 22px; z-index: 150; }
+.ha-bolla {
+  width: 58px; height: 58px; border: none; border-radius: 50%; cursor: pointer; color: #fff; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--blue) 0%, var(--accent) 100%); box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .2s;
+}
+.ha-bolla:hover { transform: scale(1.06); }
+.ha-bolla:focus-visible, .ha-ico:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ha-popup {
+  position: absolute; right: 0; bottom: 72px; width: min(390px, calc(100vw - 44px)); height: min(540px, calc(100vh - 130px));
+  display: flex; flex-direction: column; overflow: hidden; color: var(--text);
+  background: #17255a; border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45);
+}
+html[data-theme="light"] .ha-popup { background: #fff; box-shadow: 0 18px 50px rgba(26,45,107,.28); }
+.ha-popup[hidden] { display: none; }
+.ha-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; }
+.ha-popup .ha-form { padding: 12px 14px; border-top: 1px solid var(--border); }
+.ha-ico { border: none; background: transparent; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; padding: 5px 7px; border-radius: 8px; }
+.ha-ico:hover { color: var(--accent); }
+.ha-ico#ha-chiudi { margin-left: auto; }
+.ha-nuova:not([hidden]) { margin-left: auto; }
+.ha-nuova:not([hidden]) + #ha-chiudi { margin-left: 0; }
+.ha-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--border); }
 .ha-title { font-family: Montserrat, var(--font); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
 .ha-tag { font: 700 9.5px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--accent2); border: 1px solid var(--accent2); border-radius: 999px; padding: 1px 7px; }
-.ha-nuova { margin-left: auto; }
 .ha-form { display: flex; gap: 8px; }
 .ha-form input {
   flex: 1; min-width: 0; background: var(--blue-deep); color: var(--text);
@@ -771,7 +801,7 @@ html[data-theme="light"] .an-orario input { color-scheme: light; }
   font: 700 12.5px var(--font); background: linear-gradient(135deg, var(--blue) 0%, var(--accent) 100%);
 }
 .ha-form button:disabled { opacity: .55; cursor: wait; }
-.ha-chat { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; max-height: 460px; overflow-y: auto; padding-right: 2px; }
+.ha-chat { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .ha-msg { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .ha-msg.utente { align-self: flex-end; max-width: 85%; background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 12px 12px 2px 12px; padding: 7px 11px; }
 .ha-msg.agente { border-left: 3px solid var(--accent); padding: 2px 0 2px 11px; }
@@ -793,6 +823,16 @@ html[data-theme="light"] .an-orario input { color-scheme: light; }
 .ha-query summary { cursor: pointer; font-weight: 600; }
 .ha-query li { margin: 6px 0 0 16px; }
 .ha-query pre { font: 11px var(--mono); white-space: pre-wrap; background: var(--blue-deep); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-top: 3px; color: var(--text); }
+/* Colonna destra alta quanto il calendario: non spinge giù le app, le attività in più si scorrono */
+@media (min-width: 1101px) {
+  .hc-lato { align-self: stretch; height: 0; min-height: 100%; display: flex; flex-direction: column; }
+  .hc-lato .hc-side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .hc-side-lista { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+}
+.hc-lato .hc-side .hc-att-nuova { flex-shrink: 0; margin-top: 8px; }
+.hc-lato .home-welcome { flex-shrink: 0; flex-direction: row; justify-content: center; gap: 14px; padding: 6px 14px; margin-bottom: 10px; }
+.hc-lato .home-welcome .hw-txt { font-size: 10.5px; letter-spacing: .12em; }
+.hc-lato .home-welcome .hub-logo { --logo-w: 150px; }
 /* Schermi stretti: attività del giorno sotto il calendario e sedi una sotto l'altra (separate da una riga) */
 @media (max-width: 1100px) {
   .hc-row { grid-template-columns: minmax(0, 1fr); }
@@ -1317,36 +1357,25 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
        <div class="hc-sx">
        <div class="hc-main">
          <div class="hc-head">
-           <button class="hc-btn" type="button" data-hc-m="-1" aria-label="Mese precedente">‹</button>
+           <button class="hc-btn" type="button" data-hc-m="-1" aria-label="Precedente">‹</button>
            <div class="hc-title" id="hc-title"></div>
-           <button class="hc-btn" type="button" data-hc-m="1" aria-label="Mese successivo">›</button>
+           <button class="hc-btn" type="button" data-hc-m="1" aria-label="Successivo">›</button>
            <button class="hc-btn" type="button" data-hc-m="0">Oggi</button>
+           <button class="hc-btn" type="button" id="hc-vista"></button>
            <button class="hc-btn" type="button" id="hc-espandi" aria-pressed="false" title="Mostra tutte le voci di ogni giorno">Espandi</button>
          </div>
          <div class="hc-chips" id="hc-chips"></div>
          <div class="hc-grid" id="hc-grid"></div>
        </div>
-       <div class="hc-team" id="hc-team"></div>
+       <!-- Organizzazione del team: tendina sempre chiusa all'apertura, le presenze si leggono solo quando si apre -->
+       <details class="hc-team" id="hc-team">
+         <summary><span class="hc-team-tit">Organizzazione del team · <span id="hc-team-data"></span></span><span class="hc-team-clic"></span></summary>
+         <div id="hc-pres"></div>
+       </details>
        </div><!-- /hc-sx: calendario e organizzazione del team -->
-       <aside class="hc-lato" aria-label="PDE Hub, PDE Agent AI e attività del giorno">
+       <aside class="hc-lato" aria-label="PDE Hub e attività del giorno">
          <div class="home-welcome"><span class="hw-txt">Benvenuto in</span><div class="hub-logo" role="img" aria-label="PDE Hub — Connetti. Accedi. Evolvi."></div></div>
-         <!-- PDE AGENT AI: domande su numeri e app PDE (edge function agente-ai). NASCOSTO A TUTTI dal 24/12/2026: manca il segreto ANTHROPIC_API_KEY. Per riattivarlo rimettere data-solo-per="alberto.simola@pde.it" -->
-         <section class="home-agent" id="home-agent" data-solo-per="nessuno" style="display:none" aria-label="PDE Agent AI">
-           <div class="ha-head">
-             <span class="ha-title">PDE Agent AI</span><span class="ha-tag">beta</span>
-             <button class="hc-btn ha-nuova" type="button" id="ha-nuova" hidden>Nuova conversazione</button>
-           </div>
-           <form class="ha-form" id="ha-form" autocomplete="off">
-             <input id="ha-q" type="search" maxlength="2000" placeholder="Chiedi su lanci, vendite, editori, app PDE…" aria-label="Domanda per PDE Agent AI">
-             <button type="submit" id="ha-invia">Chiedi</button>
-           </form>
-           <div class="ha-chat" id="ha-chat" aria-live="polite" hidden></div>
-         </section>
          <div class="hc-side" id="hc-side"></div>
-         <figure class="hc-frase" id="hc-frase">
-           <blockquote id="hc-frase-testo"></blockquote>
-           <figcaption><span id="hc-frase-autore"></span><button class="hc-btn" type="button" id="hc-frase-altra" title="Un'altra frase">↻</button></figcaption>
-         </figure>
        </aside>
      </div>
    </section>
@@ -1592,6 +1621,32 @@ html[data-theme="light"] .topbar .app-tab.active { background: linear-gradient(1
     </div>
     </div><!-- /Amministrazione -->
    </div><!-- /home-apps -->
+   <figure class="hc-frase" id="hc-frase">
+     <blockquote id="hc-frase-testo"></blockquote>
+     <figcaption><span id="hc-frase-autore"></span><button class="hc-btn" type="button" id="hc-frase-altra" title="Un'altra frase">↻</button></figcaption>
+   </figure>
+   <!-- PDE AGENT AI: bolla in basso a destra nella home che apre una chat (edge function agente-ai), solo Alberto.
+        Finché manca il segreto ANTHROPIC_API_KEY la chat si apre ma risponde che non è ancora attiva. -->
+   <div class="home-agent role-hide-agente" id="home-agent" data-solo-per="alberto.simola@pde.it" style="display:none">
+     <section class="ha-popup" id="ha-popup" role="dialog" aria-label="PDE Agent AI" hidden>
+       <div class="ha-head">
+         <span class="ha-title">PDE Agent AI</span><span class="ha-tag">beta</span>
+         <button class="ha-ico ha-nuova" type="button" id="ha-nuova" title="Nuova conversazione" aria-label="Nuova conversazione" hidden>↻</button>
+         <button class="ha-ico" type="button" id="ha-chiudi" title="Chiudi" aria-label="Chiudi la chat">✕</button>
+       </div>
+       <div class="ha-corpo" id="ha-corpo">
+         <div class="ha-msg agente">Ciao! Chiedimi di lanci, vendite, editori o delle app PDE.</div>
+         <div class="ha-chat" id="ha-chat" aria-live="polite" hidden></div>
+       </div>
+       <form class="ha-form" id="ha-form" autocomplete="off">
+         <input id="ha-q" type="text" maxlength="2000" placeholder="Scrivi una domanda…" aria-label="Domanda per PDE Agent AI">
+         <button type="submit" id="ha-invia">Chiedi</button>
+       </form>
+     </section>
+     <button class="ha-bolla" type="button" id="ha-bolla" aria-expanded="false" aria-controls="ha-popup" aria-label="Apri PDE Agent AI" title="PDE Agent AI">
+       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01"/></svg>
+     </button>
+   </div>
   </main>
 
   <div class="iframe-container" id="iframe-container"></div>
@@ -2211,6 +2266,8 @@ async function doLogout() {
   if (openTabs[USERS_TAB_KEY]) closeTab({ stopPropagation(){} }, USERS_TAB_KEY);
   usersCache = [];
   haAzzera();
+  document.getElementById('ha-popup').hidden = true;
+  document.getElementById('ha-bolla').setAttribute('aria-expanded', 'false');
   document.body.classList.remove('is-gestore', 'ruolo-interno', 'vede-calendario', 'in-simulazione', 'puo-simulare', 'sim-editore');
   hubSimulazione = null; hubUtenteVero = null; hubUtenteId = null;
   try { sessionStorage.removeItem(TABS_STORAGE_KEY); sessionStorage.removeItem('hub-simula'); } catch (e) {}
@@ -3042,7 +3099,7 @@ const HC_PRES = [ // stesse voci di PDE Planning, nell'ordine in cui le mostriam
   ['permsw','📋🏠 Permesso + SW'], ['swperm','🏠📋 SW + Permesso'], ['seperm','🚗📋 SE + Permesso'], ['permse','📋🚗 Permesso + SE'],
   ['permesso','📋 Permesso'], ['perm104','📋 Permesso 104'], ['ferie','🌴 Ferie'], ['festivita','🎉 Festività'],
 ];
-const hc = { avviato: false, mese: null, giorno: null, voci: new Map(), lanciSett: new Map(), filtri: new Set(Object.keys(HC_CAT)) };
+const hc = { avviato: false, vista: 'settimana', sett: null, mese: null, giorno: null, voci: new Map(), lanciSett: new Map(), filtri: new Set(Object.keys(HC_CAT)) };
 
 const hcEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hcIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3181,9 +3238,15 @@ function hcVociGiorno(d){
 // categorie degli eventi: solo per chi li vede (non durante la simulazione "Naviga come")
 const hcCatVisibile = k => !(k === 'evEd' || k === 'evPde') || hcEvOk();
 
+// "21 – 27 dicembre 2026", "28 dicembre 2026 – 3 gennaio 2027"
+function hcTitoloSett(lun){
+  const dom = hcAdd(lun, 6), anno = lun.getFullYear() !== dom.getFullYear(), mese = anno || lun.getMonth() !== dom.getMonth();
+  return `${lun.getDate()}${mese ? ' ' + HC_MESI[lun.getMonth()] : ''}${anno ? ' ' + lun.getFullYear() : ''} – ${dom.getDate()} ${HC_MESI[dom.getMonth()]} ${dom.getFullYear()}`;
+}
+
 function hcDisegna(){
-  const m = hc.mese, o = hcOggi();
-  document.getElementById('hc-title').textContent = `${HC_MESI[m.getMonth()]} ${m.getFullYear()}`;
+  const m = hc.mese, o = hcOggi(), settimana = hc.vista !== 'mese';
+  document.getElementById('hc-title').textContent = settimana ? hcTitoloSett(hc.sett) : `${HC_MESI[m.getMonth()]} ${m.getFullYear()}`;
   const chips = document.getElementById('hc-chips');
   chips.innerHTML = Object.entries(HC_CAT).filter(([k]) => hcCatVisibile(k)).map(([k, c]) =>
     `<button type="button" class="hc-chip ${hc.filtri.has(k) ? 'on' : ''}" data-hc-f="${k}" style="--hc:${c.col}" aria-pressed="${hc.filtri.has(k)}"><i></i>${c.nome}</button>`).join('');
@@ -3191,22 +3254,22 @@ function hcDisegna(){
     const k = b.dataset.hcF; hc.filtri.has(k) ? hc.filtri.delete(k) : hc.filtri.add(k); hcDisegna();
   }));
 
-  const inizio = hcLun(m);
+  const inizio = settimana ? hc.sett : hcLun(m);
   // il giorno della settimana di oggi si evidenzia nell'intestazione se la settimana in corso è nel mese mostrato
-  const lunOggi = hcLun(o), fine = hcAdd(inizio, 41);
+  const lunOggi = hcLun(o), fine = hcAdd(inizio, settimana ? 6 : 41);
   const dowOggi = lunOggi >= inizio && lunOggi <= fine ? (o.getDay() + 6) % 7 : -1;
   let h = '<div class="hc-dow" title="Settimana e lancio in libreria">Sett.</div>' + ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map((x, i) => `<div class="hc-dow${i === dowOggi ? ' oggi' : ''}">${x}</div>`).join('');
-  for (let w = 0; w < 6; w++) {
+  for (let w = 0; w < (settimana ? 1 : 6); w++) {
     const lun = hcAdd(inizio, w * 7);
     if (w > 3 && lun.getMonth() !== m.getMonth()) break;
     const lanciW = hc.filtri.has('lanci') ? (hc.lanciSett.get(hcIso(lun)) || []) : [];
     const settOggi = lun.getTime() === lunOggi.getTime();
     h += `<div class="hc-wk${settOggi ? ' sett-oggi' : ''}" title="${lanciW.length ? 'In libreria questa settimana: lancio ' + hcEsc(lanciW.join(', ')) : ''}">S${hcSettIso(lun)}${lanciW.map(n => `<b>L${hcEsc(n)}</b>`).join('')}</div>`;
     for (let i = 0; i < 7; i++) {
-      // celle fisse: fino a 3 voci, oltre 2 voci + "+N altri" (tutte nel dettaglio a destra); espanso: tutte
-      const d = hcAdd(lun, i), v = hcVociGiorno(d), max = hc.espanso ? Infinity : v.length > 3 ? 2 : 3;
+      // celle fisse: fino a 3 voci (4 nella settimana), oltre una in meno + "+N altri" (tutte nel dettaglio a destra); espanso: tutte
+      const d = hcAdd(lun, i), v = hcVociGiorno(d), righe = settimana ? 4 : 3, max = hc.espanso ? Infinity : v.length > righe ? righe - 1 : righe;
       const fest = v.some(x => x.cat === 'fest') || hcVociCalcolate(d).some(x => x.cat === 'fest');
-      const cls = ['hc-day', i > 4 && 'we', settOggi && 'sett-oggi', fest && 'fest', d.getMonth() !== m.getMonth() && 'fuori',
+      const cls = ['hc-day', i > 4 && 'we', settOggi && 'sett-oggi', fest && 'fest', !settimana && d.getMonth() !== m.getMonth() && 'fuori',
         d.getTime() === o.getTime() && 'oggi', hc.giorno && d.getTime() === hc.giorno.getTime() && 'sel'].filter(Boolean).join(' ');
       h += `<div class="${cls}" data-hc-g="${hcIso(d)}"><span class="hc-n">${d.getDate()}</span>`
         + (hcAttOk() ? `<button type="button" class="hc-add" data-hc-add="${hcIso(d)}" title="Aggiungi un'attività il ${d.getDate()} ${HC_MESI[d.getMonth()]}" aria-label="Aggiungi un'attività">+</button>` : '')
@@ -3217,6 +3280,7 @@ function hcDisegna(){
   const grid = document.getElementById('hc-grid');
   grid.innerHTML = h;
   grid.classList.toggle('espanso', !!hc.espanso);
+  grid.classList.toggle('settimana', settimana);
   grid.querySelectorAll('[data-hc-g]').forEach(c => c.addEventListener('click', () => { hc.giorno = hcPd(c.dataset.hcG); hcDisegna(); }));
   // "+" nel giorno: seleziona il giorno e apre la finestra per aggiungere un'attività
   grid.querySelectorAll('[data-hc-add]').forEach(b => b.addEventListener('click', e => {
@@ -3244,7 +3308,7 @@ async function hcDisegnaGiorno(){
     : '<div class="hc-vuoto">Nessuna scadenza in questo giorno.</div>';
   const err = (hc.errori || []).length ? `<div class="hc-vuoto">Non caricato: ${hcEsc(hc.errori.join(' · '))}</div>` : '';
   const form = hcAttOk() ? `<button type="button" class="hc-att-nuova" id="hc-att-nuova">+ Aggiungi un'attività per questo giorno</button>` : '';
-  side.innerHTML = `${err}<h4>Attività di ${hcEsc(titolo)}</h4>${voci}${form}`;
+  side.innerHTML = `${err}<h4>Attività di ${hcEsc(titolo)}</h4><div class="hc-side-lista">${voci}</div>${form}`;
   if (hcAttOk()) {
     document.getElementById('hc-att-nuova').addEventListener('click', () => hcApriAttivita(d));
     // Modifica (solo chi l'ha inserita): stessa finestra dell'aggiunta, già compilata
@@ -3258,8 +3322,14 @@ async function hcDisegnaGiorno(){
       catch (er) { alert('Attività non eliminata: ' + (er.message || er)); }
     }));
   }
-  document.getElementById('hc-team').innerHTML = `<h5>Organizzazione del team · ${hcEsc(titolo)}</h5><div id="hc-pres"><div class="hc-vuoto">Caricamento…</div></div>`;
+  document.getElementById('hc-team-data').textContent = titolo;
+  if (document.getElementById('hc-team').open) await hcDisegnaTeam();
+}
 
+// Organizzazione del team del giorno scelto: si legge solo con la tendina aperta
+async function hcDisegnaTeam(){
+  const d = hc.giorno || hcOggi();
+  document.getElementById('hc-pres').innerHTML = '<div class="hc-vuoto">Caricamento…</div>';
   const chiave = hcIso(d);
   const dayIdx = (d.getDay() + 6) % 7;
   try {
@@ -3365,7 +3435,8 @@ function haAggiungi(cls, html) {
   d.className = 'ha-msg ' + cls;
   d.innerHTML = html;
   chat.appendChild(d);
-  chat.scrollTop = chat.scrollHeight;
+  const corpo = document.getElementById('ha-corpo');
+  corpo.scrollTop = corpo.scrollHeight;
   return d;
 }
 
@@ -3399,7 +3470,9 @@ async function haChiedi(ev) {
   } catch (e) {
     haStoria.pop();   // la domanda senza risposta non resta nella conversazione
     box.classList.add('errore');
-    box.textContent = 'PDE Agent AI non ha risposto: ' + (e.message || e);
+    box.textContent = /manca il segreto/i.test(e.message || '')
+      ? 'PDE Agent AI non è ancora attivo: manca la chiave API di Anthropic su Supabase.'
+      : 'PDE Agent AI non ha risposto: ' + (e.message || e);
   } finally {
     haInCorso = false;
     document.getElementById('ha-invia').disabled = false;
@@ -3414,6 +3487,17 @@ function haAzzera() {
   chat.hidden = true;
   document.getElementById('ha-nuova').hidden = true;
 }
+// Bolla: apre e chiude la chat (anche con ✕ ed Esc); la conversazione resta finché non si esce o si azzera
+function haApri(apri) {
+  document.getElementById('ha-popup').hidden = !apri;
+  const b = document.getElementById('ha-bolla');
+  b.setAttribute('aria-expanded', apri);
+  b.setAttribute('aria-label', apri ? 'Chiudi PDE Agent AI' : 'Apri PDE Agent AI');
+  (apri ? document.getElementById('ha-q') : b).focus();
+}
+document.getElementById('ha-bolla').addEventListener('click', () => haApri(document.getElementById('ha-popup').hidden));
+document.getElementById('ha-chiudi').addEventListener('click', () => haApri(false));
+document.getElementById('ha-popup').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); haApri(false); } });
 document.getElementById('ha-form').addEventListener('submit', haChiedi);
 document.getElementById('ha-nuova').addEventListener('click', () => { haAzzera(); document.getElementById('ha-q').focus(); });
 
@@ -3579,12 +3663,35 @@ async function hcAvvia(email){
   document.getElementById('hc-frase-altra').addEventListener('click', () => hcFrase(true));
   const o = hcOggi();
   hc.mese = new Date(o.getFullYear(), o.getMonth(), 1);
+  hc.sett = hcLun(o);
   document.querySelectorAll('[data-hc-m]').forEach(b => b.addEventListener('click', () => {
-    const k = +b.dataset.hcM;
-    hc.mese = k === 0 ? new Date(o.getFullYear(), o.getMonth(), 1) : new Date(hc.mese.getFullYear(), hc.mese.getMonth() + k, 1);
-    if (k === 0) hc.giorno = null;
+    const k = +b.dataset.hcM, oggi = hcOggi();
+    if (k === 0) { hc.giorno = null; hc.sett = hcLun(oggi); hc.mese = new Date(oggi.getFullYear(), oggi.getMonth(), 1); }
+    else if (hc.vista === 'mese') hc.mese = new Date(hc.mese.getFullYear(), hc.mese.getMonth() + k, 1);
+    else hc.sett = hcAdd(hc.sett, 7 * k);
     hcDisegna();
   }));
+  // Settimana (di partenza) o mese intero: scelta ricordata nel browser. Cambiando vista si resta sullo stesso periodo.
+  const vis = document.getElementById('hc-vista');
+  const segnaVista = () => { vis.textContent = hc.vista === 'mese' ? 'Settimana' : 'Mese'; vis.title = hc.vista === 'mese' ? 'Mostra solo una settimana' : 'Mostra tutto il mese'; };
+  try { if (localStorage.getItem('hub-cal-vista') === 'mese') hc.vista = 'mese'; } catch (e) {}
+  segnaVista();
+  vis.addEventListener('click', () => {
+    if (hc.vista === 'mese') {
+      const nelMese = d => d && d.getFullYear() === hc.mese.getFullYear() && d.getMonth() === hc.mese.getMonth();
+      hc.sett = hcLun([hc.giorno, hcOggi()].find(nelMese) || hc.mese);
+      hc.vista = 'settimana';
+    } else {
+      const nellaSett = d => d && hcLun(d).getTime() === hc.sett.getTime();
+      const rif = [hc.giorno, hcOggi()].find(nellaSett) || hcAdd(hc.sett, 3);
+      hc.mese = new Date(rif.getFullYear(), rif.getMonth(), 1);
+      hc.vista = 'mese';
+    }
+    segnaVista();
+    try { localStorage.setItem('hub-cal-vista', hc.vista); } catch (e) {}
+    hcDisegna();
+  });
+  document.getElementById('hc-team').addEventListener('toggle', e => { if (e.target.open) hcDisegnaTeam(); });
   // Espandi / Compatta: celle a misura fissa o tutte le voci di ogni giorno (scelta ricordata nel browser)
   const esp = document.getElementById('hc-espandi');
   const segnaEsp = () => { esp.textContent = hc.espanso ? 'Compatta' : 'Espandi'; esp.setAttribute('aria-pressed', hc.espanso); };
