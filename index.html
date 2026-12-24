@@ -3172,6 +3172,13 @@ async function hcSelectTutto(build){
   return out;
 }
 
+// Anno del lancio: i primi lanci dell'anno si iscrivono a dicembre e il calendario li salva con l'anno di iscrizione
+// (lancio 3 iscritto il 17/12/2026 = lancio 3 del 2027, come in lanci_settimanali)
+function hcAnnoLancio(l){
+  const d = hcPd(l.data_iscrizione);
+  return d && d.getMonth() === 11 && Number(l.numero_lancio) <= 10 ? d.getFullYear() + 1 : l.anno;
+}
+
 async function hcCarica(){
   hc.voci = new Map(); hc.lanciSett = new Map();
   const annoMin = hcOggi().getFullYear() - 1;
@@ -3189,7 +3196,7 @@ async function hcCarica(){
 
   lanci.forEach(l => {
     const nome = `Lancio ${hcLancio(l.numero_lancio)}`;
-    const nt = nTitoli.get(`${l.anno}|${Math.round(Number(l.numero_lancio) * 10)}`) || 0;
+    const nt = nTitoli.get(`${hcAnnoLancio(l)}|${Math.round(Number(l.numero_lancio) * 10)}`) || 0;
     const titTxt = nt ? ` · ${nt} titoli` : '';
     const nota = l.note ? ` · ${l.note}` : '';
     const iscr = hcPd(l.data_iscrizione);
