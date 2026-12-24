@@ -494,8 +494,8 @@ const N = [
    desc:"Spenti il 03/12/2026 su richiesta di Alberto (prenotazioni future cancellate). Un flusso per persona, lun–ven alle 00:30, prenota il posto a 14 giorni nei giorni scelti e manda la mail con l'esito. Funziona anche a PC spento."},
   {id:"a_parking", col:4, g:"Automazioni", label:"Parking4US sync", sub:"sync_calendario.py", who:[],
    desc:"Dal PC di Alberto copia le prenotazioni dei 4 colleghi nel calendario di PDE Parking (a mano o ogni 15 minuti)."},
-  {id:"a_agent", col:4, g:"Automazioni", label:"PDE Agent AI", sub:"agente-ai · assistente del Hub", who:["gest"], fn:["agente-ai"],
-   desc:"Riquadro nella home del Hub, per ora solo per Alberto. L'edge function agente-ai fa rispondere Claude su numeri, lanci, vendite e app PDE: legge il database in sola lettura con la RPC agente_ai_sql (login di chi chiede, tabelle di credenziali bloccate) e questa mappa. Richiede il segreto ANTHROPIC_API_KEY; ogni domanda ha un costo."},
+  {id:"a_agent", col:4, g:"Automazioni", label:"PDE Agent AI", sub:"agente-ai · in attesa della chiave API", st:"arriva", who:["gest"], fn:["agente-ai"],
+   desc:"In attesa: funzione e RPC sono pronte su Supabase, manca la chiave API di Anthropic (a consumo), quindi il riquadro nella home del Hub è nascosto. Quando sarà attivo lo vedrà solo Alberto. L'edge function agente-ai fa rispondere Claude su numeri, lanci, vendite e app PDE: legge il database in sola lettura con la RPC agente_ai_sql (login di chi chiede, tabelle di credenziali bloccate) e questa mappa. Richiede il segreto ANTHROPIC_API_KEY; ogni domanda ha un costo."},
 
   // ---- col 5: esterni
   {id:"x_claude", col:5, g:"Servizi", label:"Claude (Anthropic)", sub:"api.anthropic.com", ext:true, who:[],
@@ -585,9 +585,9 @@ const E = [
   ["a_gfk","x_gfk","auto","6 report"],["a_gfk","sb_db","auto","tabelle qdm"],
   ["a_storico","sb_db","auto","mensili"],
   ["a_pa","x_spark","auto","prenota a 14 gg"],["a_parking","x_spark","esterno","legge"],["a_parking","sb_db","auto","parking_calendario"],
-  ["hub","a_agent","funzione","domande dalla home"],
-  ["a_agent","sb_db","dati","agente_ai_sql (sola lettura)"],
-  ["a_agent","x_claude","esterno","API Claude"]
+  ["hub","a_agent","funzione","domande dalla home",{dashed:true}],
+  ["a_agent","sb_db","dati","agente_ai_sql (sola lettura)",{dashed:true}],
+  ["a_agent","x_claude","esterno","API Claude",{dashed:true}]
 ];
 
 /* ============================================================
